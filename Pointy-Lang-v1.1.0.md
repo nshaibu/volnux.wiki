@@ -1,7 +1,7 @@
 # Pointy Language Specification v1.1.0
 
 - **Version:** 1.1.0  
-- **Status:** Draft
+- **Status:** Implementation
 - **Author:** nshaibu(github.com/nshaibu)
 - **Date:** June 18, 2025
 
