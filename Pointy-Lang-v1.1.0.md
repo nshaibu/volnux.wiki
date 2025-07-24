@@ -1,13 +1,15 @@
 # Pointy Language Specification v1.1.0
 
-- **Version:** 1.1.0  
-- **Status:** Implementation
-- **Author:** nshaibu(github.com/nshaibu)
-- **Date:** June 18, 2025
+**Version:** 1.1.0     
+**Status:** Draft    
+**Author:** nshaibu(github.com/nshaibu)    
+**Date:** June 18, 2025    
 
 ## Abstract
 
-This document defines the Pointy Language Specification version 1.1.0. The Pointy Language is a domain-specific language for defining event-driven execution workflows, supporting parallel processing, configurable execution attributes, and flexible executor management.
+This document defines the Pointy Language Specification version 1.1.0. 
+
+**NOTE:** This specification is an extension of the v1.0.0
 
 ## Table of Contents
 
@@ -45,6 +47,7 @@ The Pointy Language provides a declarative syntax for defining event execution w
 ### 2.1 Identifiers
 
 Event identifiers MUST be valid alphanumeric strings, optionally containing underscores.
+These identifiers are unit of works implemented in python.
 
 ```
 event_identifier ::= letter (letter | digit | '_')*
@@ -54,13 +57,15 @@ digit ::= '0'..'9'
 
 ### 2.2 Operators
 
-| Operator | Description | Precedence |
-|----------|-------------|------------|
-| `->` | Sequential execution | 1 |
-| `\|\|` | Parallel execution | 2 |
-| `[]` | Attribute assignment | 3 |
+**NOTE:** Pecedence of operators used in scripts is from left to right
+
+| Operator | Description |
+|----------|-------------|
+| `->` | Sequential execution |
+| `\|\|` | Parallel execution |
+| `[]` | Attribute assignment |
 | `{}` | Grouping | 4 |
-| `()` | Conditional grouping | 4 |
+| `()` | Conditional grouping |
 
 ### 2.3 Literals
 
