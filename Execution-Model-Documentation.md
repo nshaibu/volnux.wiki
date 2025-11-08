@@ -257,6 +257,7 @@ Logging: Structured (JSON) at DEBUG/INFO levels; trace IDs for distributed spans
 
 ## Glossary
 - **DAG**: Directed Acyclic Graph—workflow topology.
+- **CFG**: Declarative Control-flow Graph
 - **DSL**: Domain-Specific Language—Pointy-Lang for graph authoring.
 - **DFS**: Depth-First Search—traversal algorithm for flow control.
 - **Future**: Asynchronous result proxy (awaitable).
