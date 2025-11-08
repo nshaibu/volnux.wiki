@@ -96,7 +96,6 @@ The Engine is the central coordinator, responsible for maintaining the workflow'
   - Compute traversal paths using DFS recursion/stack, marking visited nodes to avoid cycles; identify ready nodes dynamically during descent.
   - Iterate until exhaustion: Build Context (set immutable info part), invoke Selector, process batch via Flow, update globals.
 - **State Management**: Tracks overall results (dict of node IDs to outcomes) and Context evolution; DFS stack for path tracking.
-- **Edge Cases**: Handles cycles (via pre-validation in Pointy-Lang parser), partial failures (skips failed deps if configured), and retries (defers to Tasks). Supports Pointy-Lang groups as sub-traversals.
 
 ### ExecutionContext
 A lightweight, extensible dataclass serving as the inter-component communication vessel. It encapsulates batch-specific and cumulative state to enable context-aware adaptations. To support concurrency in parallel and group flows, the Context is partitioned into two logical parts: an immutable **info part** (set once by the Engine before passing to the Selector and Flows) and a mutable **update part** (managed by a dedicated State Manager). Each Context instance maintains its own independent State Manager, ensuring isolation: Tasks bound to non-shared Contexts are unaffected by updates from unrelated Contexts, preventing cross-contamination in multi-workflow or nested group scenarios.
@@ -122,11 +121,11 @@ The atomic unit of work, defined declaratively as a self-contained descriptor of
 
 - **Attributes**:
   - `name`: Unique identifier (string) for remote resolution (e.g., `"ProcessDataEvent"`).
-  - `action`: Callable representing the core logic (resolved on server).
-  - `inputs`: Dict of parameters (serializable via JSON/protobuf).
-  - `deps`: List of upstream Event names (for graph edges).
-  - `tags`: Set for classification (e.g., `{'io-bound', 'ml'}`).
-  - `retry_policy`: Dict specifying resilience (e.g., `{'max_attempts': 3, 'backoff': 'exponential', 'base_delay': 1.0}`).
+  - `executor`: Callable representing the core logic (resolved on server).
+  - `executor_config`: Dict of parameters.
+  - `stop condition`: The condition at which process for the workflow can stop.
+  - `options`: configuration from pointy script
+  - `retry_policy`: Dict specifying resilience (e.g., `{'max_attempts': 3,}`).
 - **Lifecycle**: Defined client-side for local; name/args only for remote. Server-side Events are registered in a module/registry for dynamic import.
 
 ### TaskNode
@@ -135,7 +134,7 @@ The runtime encapsulation of an Event, adding execution state and resilience log
 - **Responsibilities**:
   - Maintain state (`Pending`, `Running`, `Completed`, `Failed`).
   - Inject resolved inputs (merging Event inputs with upstream partials).
-  - `run_with_retry()`: Orchestrates attempts via policy—submit to Executor, await Future, apply backoff on transient fails, cap at max_attempts.
+  - `run_with_retry`: Orchestrates attempts via policy—submit to Executor, await Future, apply backoff on transient fails, cap at max_attempts.
 - **Integration**: Executor is injected (local or remote); retries are fully internal (no external signals), with exponential/linear backoff calculated per attempt. Updates to Context (e.g., results) route through the State Manager.
 - **Metrics**: Emits per-attempt counters/histograms (e.g., `task_retry_attempts_total[task_id]`).
 
@@ -165,12 +164,12 @@ Pluggable interface for work submission, abstracting local and distributed execu
   - `submit(event_name: str, args: Dict) → Future`: Dispatches and yields promise-like object.
   - `execute(...)`: Synchronous wrapper (awaits Future).
 - **Local Variants**:
-  - **InlineExecutor**: Synchronous, in-process runs.
+  - **DefaultExecutor**: Synchronous, in-process runs.
   - **ThreadExecutor**: Concurrent via thread pools (I/O-bound).
 - **Remote Variants** (inherit `RemoteExecutor`):
   - **TcpExecutor**: JSON-serialized payloads over SSL sockets.
-  - **GrpcExecutor**: Protobuf-structured RPCs with async stubs.
-  - **HadoopExecutor**: XML-RPC submissions to YARN for big data.
+  - **GRPCExecutor**: Protobuf-structured RPCs with async stubs.
+  - **XMLRPCExecutor**: XML-RPC submissions to YARN for big data.
 - **Serialization**: Protocol-specific (JSON for TCP/XML-RPC/Hadoop; protobuf for gRPC); metadata-only (name/args + checksum); no code transmission.
 
 ### Manager (Remote Server)
