@@ -7,7 +7,7 @@
 
 ## Introduction
 
-The volnux Orchestration Framework is a modular, graph-based system designed for executing complex, dependency-aware workflows in distributed environments. It supports both local and remote execution, emphasizing loose coupling, fault tolerance, and observability. The model draws inspiration from patterns like Strategy (for pluggable execution), Factory (for dynamic resolution), and event-driven resilience, while addressing limitations in existing tools like Prefect (e.g., rigid DAGs) by prioritizing dynamic adaptation and secure remotes.
+The Volnux Orchestration Framework is a modular, graph-based system designed for executing complex, dependency-aware workflows in distributed environments. It supports both local and remote execution, emphasizing loose coupling, fault tolerance, and observability. The model draws inspiration from patterns like Strategy (for pluggable execution), Factory (for dynamic resolution), and event-driven resilience, while addressing limitations in existing tools like Prefect (e.g., rigid DAGs) by prioritizing dynamic adaptation and secure remotes.
 
 At its core, the framework treats workflows as Declarative Control-flow Graph (CFG) of **Events**—self-contained units of work. Execution proceeds top-down via topological traversal, with adaptive delegation to execution strategies based on runtime context. This enables efficient handling of linear sequences, parallel branches, and distributed scaling without tight coupling between orchestration and implementation. Graph traversal employs a depth-first search (DFS) approach to control task execution flow, allowing precise sequencing and early termination in conditional paths.
 
