@@ -200,11 +200,11 @@ Protocol-agnostic adapters for payload packing/unpacking, ensuring portability a
 
 The lifecycle is iterative, with the Engine driving phases until graph completion. Traversal uses DFS to descend paths, enabling control over flow (e.g., evaluate conditionals deeply before siblings) while queuing siblings for parallelism.
 
-1. **Graph Loading**: Parse Pointy-Lang workflow (`.pointy` file or inline) into Event structures; validate topology.
+1. **Graph Loading**: Parse Pointy-Lang workflow (`.pty` file or inline) into Event structures; validate topology.
 2. **Encapsulation**: Convert Events to TaskNodes (inject base Executor, copy policies).
-3. **Initialization**: Topological validation; initiate DFS for initial path computation (ready set as leaf/conditional nodes).
+3. **Initialization**: Topological validation; initiate BFS for initial path computation (ready set as leaf/conditional nodes).
 4. **Iteration Loop**:
-   - **Readiness Check**: During DFS descent, filter pending Tasks where all deps resolved in partial_results; push siblings to queue for parallel consideration.
+   - **Readiness Check**: During BFS descent, filter pending Tasks where all deps resolved in partial_results; push siblings to queue for parallel consideration.
    - **Context Build**: Engine sets immutable info part; initialize update part via State Manager (per-Context instance).
    - **Selection**: Flow Selector evaluates heuristics → Instantiates Flow.
    - **Batch Coordination**: Flow configures resources → Delegates to each Task's `run_with_retry()`.
@@ -214,7 +214,7 @@ The lifecycle is iterative, with the Engine driving phases until graph completio
 5. **Convergence**: Re-check via DFS resumption; exit on exhaustion.
 6. **Finalization**: Collate results; expose Prometheus endpoint for scrape.
 
-**Parallelism Handling**: In ParallelFlow, a coordinator pool submits concurrent Futures from DFS-queued siblings; deps resolved post-batch via partials. Groups treated as DFS subtrees. State Manager ensures thread-safe updates.
+**Parallelism Handling**: In ParallelFlow, a coordinator pool submits concurrent Futures from BFS-queued siblings; deps resolved post-batch via partials. Groups treated as BFS subtrees. State Manager ensures thread-safe updates.
 
 **Distributed Flow**: Client Executors fan out to multiple Managers (load-balanced via config); results merge asynchronously.
 
