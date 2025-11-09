@@ -9,7 +9,7 @@
 
 The Volnux Orchestration Framework is a modular, graph-based system designed for executing complex, dependency-aware workflows in distributed environments. It supports both local and remote execution, emphasizing loose coupling, fault tolerance, and observability. The model draws inspiration from patterns like Strategy (for pluggable execution), Factory (for dynamic resolution), and event-driven resilience, while addressing limitations in existing tools like Prefect (e.g., rigid DAGs) by prioritizing dynamic adaptation and secure remotes.
 
-At its core, the framework treats workflows as Declarative Control-flow Graph (CFG) of **Events**—self-contained units of work. Execution proceeds top-down via topological traversal, with adaptive delegation to execution strategies based on runtime context. This enables efficient handling of linear sequences, parallel branches, and distributed scaling without tight coupling between orchestration and implementation. Graph traversal employs a depth-first search (DFS) approach to control task execution flow, allowing precise sequencing and early termination in conditional paths.
+At its core, the framework treats workflows as **Declarative Control-flow Graph (CFG)** of **Events**—self-contained units of work. Execution proceeds top-down via topological traversal, with adaptive delegation to execution strategies based on runtime context. This enables efficient handling of linear sequences, parallel branches, and distributed scaling without tight coupling between orchestration and implementation. Graph traversal employs a **Breadth-First Search (BFS)** to control task execution flow, allowing precise sequencing and early termination in conditional paths.
 
 Workflow graphs are declaratively defined using **Pointy-Lang**, a domain-specific language (DSL) tailored for graph construction. Pointy-Lang provides a concise, expressive syntax for specifying nodes (Events), edges (dependencies), and metadata (configurations, policies), abstracting away boilerplate while ensuring type safety and validation at parse time. The DSL compiles to an in-memory Event graph, which the Engine consumes directly. It natively supports advanced constructs like conditional branches, parallel execution groups, and scoped groups for modular composition.
 
@@ -24,7 +24,7 @@ The model supports hybrid deployments: Local for development/testing, remote (gR
 
 ## Graph Definition via Pointy-Lang DSL
 
-Pointy-Lang is the framework's embedded DSL for authoring workflows, implemented as a graph language extension that generates Event objects and dependency graphs. It promotes readability and maintainability by treating graphs as first-class constructs, with compile-time checks for cycles, missing deps, and policy validity. Workflows are defined in `.pty` files or inline Python blocks, parsed into a standard Event list for the Engine.
+Pointy-Lang is the framework's embedded DSL for authoring workflows, implemented as a graph language extension that generates Event objects and dependency graphs. It promotes readability and maintainability by treating graphs as first-class constructs, with compile-time checks for cycles(if DAG is enforced), missing deps, and policy validity. Workflows are defined in `.pty` files or inline Python blocks, parsed into a standard Event graph for the Engine.
 
 ### Core Syntax Elements
 - **Directional Operator (`->`):**
@@ -59,9 +59,9 @@ A -> B (0 -> C, 1 -> D)  # If B fails (0), execute C; if B succeeds (1), execute
 ### Parsing and Integration
 - **Compilation**: A lightweight pointy_parser transforms Pointy-Lang into a in-memory graph, representing the workflow.
 - **Runtime Loading**: Engine loads and traverse the workflow base on dependencies.
-- **Error Handling**: Parse failures raise descriptive exceptions (e.g., "Cycle detected: A → B → A"); runtime mismatches (e.g., unresolved Event name) defer to Manager errors.
+- **Error Handling**: Parse failures raise descriptive exceptions (e.g., "Cycle detected when in DAG mode: A → B → A"); runtime mismatches (e.g., unresolved Event name) defer to Manager errors.
 
-Pointy-Lang ensures workflows are declarative and reproducible, decoupling definition from execution while supporting IDE autocompletion through schema annotations. DFS traversal aligns naturally with its constructs, enabling depth-prioritized control (e.g., early evaluation of conditionals).
+Pointy-Lang ensures workflows are declarative and reproducible, decoupling definition from execution while supporting IDE autocompletion through schema annotations. BFS traversal aligns naturally with its constructs, enabling breadth-prioritized control (e.g., early evaluation of conditionals).
 
 ## Architecture Overview
 
@@ -78,7 +78,7 @@ Communication between layers uses futures (inspired by `concurrent.futures`) for
 
 | Layer | Responsibility | Key Interactions |
 |-------|----------------|------------------|
-| Orchestration | Graph stepping, dep resolution | Converts Pointy-Lang Events to Tasks; loops on ready batches via DFS |
+| Orchestration | Graph stepping, dep resolution | Converts Pointy-Lang Events to Tasks; loops on ready batches via BFS |
 | Adaptation | Runtime strategy selection | Inspects Context (e.g., node count, success rates) |
 | Coordination | Batch lifecycle management | Delegates to Tasks; aggregates metrics |
 | Execution | Work submission | Local run or remote protocol dispatch |
@@ -87,18 +87,18 @@ Communication between layers uses futures (inspired by `concurrent.futures`) for
 ## Detailed Components
 
 ### Engine/Scheduler
-The Engine is the central coordinator, responsible for maintaining the workflow's topological order and driving execution iterations. It performs a depth-first search (DFS) traversal to control task execution flow, prioritizing deep paths for sequential/conditional control while respecting dependencies. This contrasts with breadth-first approaches by enabling earlier resolution of branches and efficient early exits in conditionals.
+The Engine is the central coordinator, responsible for maintaining the workflow's topological order and driving execution iterations. It performs a Breadth-First Search (BFS) traversal to control task execution flow, prioritizing linear paths for sequential/conditional control while respecting dependencies.
 
 - **Responsibilities**:
   - Parse Pointy-Lang definitions into Event structures.
   - Convert initial Events into TaskNodes.
   - Maintain a node registry (dict of TaskNodes by ID).
-  - Compute traversal paths using DFS recursion/stack, marking visited nodes to avoid cycles; identify ready nodes dynamically during descent.
+  - Compute traversal paths using BFS stack.
   - Iterate until exhaustion: Build Context (set immutable info part), invoke Selector, process batch via Flow, update globals.
-- **State Management**: Tracks overall results (dict of node IDs to outcomes) and Context evolution; DFS stack for path tracking.
+- **State Management**: Tracks overall results (dict of node IDs to outcomes) and Context evolution; BFS stack for path tracking.
 
 ### ExecutionContext
-A lightweight, extensible dataclass serving as the inter-component communication vessel. It encapsulates batch-specific and cumulative state to enable context-aware adaptations. To support concurrency in parallel and group flows, the Context is partitioned into two logical parts: an immutable **info part** (set once by the Engine before passing to the Selector and Flows) and a mutable **update part** (managed by a dedicated State Manager). Each Context instance maintains its own independent State Manager, ensuring isolation: Tasks bound to non-shared Contexts are unaffected by updates from unrelated Contexts, preventing cross-contamination in multi-workflow or nested group scenarios.
+A lightweight, extensible dataclass serving as the inter-component communication vessel. It encapsulates batch-specific and cumulative state to enable context-aware adaptations. To support concurrency in parallel and group flows, the Context is partitioned into two logical parts: an **immutable part** (set once by the Engine before passing to the Selector and Flows) and a **mutable part** (managed by a dedicated State Manager). Each Context instance maintains its own independent State Manager, ensuring isolation: Tasks bound to non-shared Contexts are unaffected by updates from unrelated Contexts, preventing cross-contamination in multi-workflow or nested group scenarios.
 
 - **Info Part** (Immutable): 
   - Set by the Engine prior to delegation (e.g., `ready_nodes`, `available_workers`, `task_tags`, `graph_depth`).
@@ -134,14 +134,14 @@ The runtime encapsulation of an Event, adding execution state and resilience log
 - **Responsibilities**:
   - Maintain state (`Pending`, `Running`, `Completed`, `Failed`).
   - Inject resolved inputs (merging Event inputs with upstream partials).
-  - `run_with_retry`: Orchestrates attempts via policy—submit to Executor, await Future, apply backoff on transient fails, cap at max_attempts.
+  - `Run with retry`: Orchestrates attempts via policy—submit to Executor, await Future, apply backoff on transient fails, cap at max_attempts.
 - **Integration**: Executor is injected (local or remote); retries are fully internal (no external signals), with exponential/linear backoff calculated per attempt. Updates to Context (e.g., results) route through the State Manager.
 - **Metrics**: Emits per-attempt counters/histograms (e.g., `task_retry_attempts_total[task_id]`).
 
 ### Flow Selector
 A decision engine (implemented as a function or interface) that dynamically routes batches to execution strategies. It embodies the Factory pattern for runtime polymorphism.
 
-- **Decision Logic**: Heuristics on Context's info part (e.g., `len(ready_nodes) > 1 and metrics['success_rate'] > 0.8 → ParallelFlow`; fallback to SingleFlow for low throughput or flakiness).
+- **Decision Logic**: Heuristics on Context's info part (e.g., `len(task_profiles) > 1 → ParallelFlow`; fallback to SingleFlow for low throughput or flakiness).
 - **Extensibility**: Configurable thresholds; pluggable rules (e.g., ML-based predictors on historical metrics).
 - **Output**: Concrete Flow instance, preserving loose coupling.
 
@@ -150,7 +150,7 @@ Abstract coordinator for batch execution, focusing on setup, delegation, and agg
 
 - **Abstract Responsibilities**:
   - Resource setup (e.g., worker pools, env vars).
-  - Iterate Tasks: Invoke `run_with_retry()`, await Futures, handle terminal exceptions.
+  - Iterate Tasks: Invoke `run with retry`, await Futures, handle terminal exceptions.
   - Aggregate: Compute batch metrics (latency, success rate), update Context partials/states via State Manager.
 - **Concrete Variants**:
   - **SingleFlow**: Sequential processing; ideal for I/O-bound or dep-heavy batches (uses InlineExecutor). State Manager disabled for direct updates, as no concurrency risks exist.
