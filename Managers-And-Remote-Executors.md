@@ -8,7 +8,7 @@
 
 ## Overview
 
-The **Remote Task Execution** subsystem is the core engine of the Volnux orchestration framework responsible for securely receiving, validating, resolving, executing, and returning results for tasks submitted by remote clients (Executors or Orchestrators). It is designed to operate in distributed, multi-tenant environments with strong emphasis on **security**, **isolation**, **observability**, and **scalability**.
+The **Remote Task Execution** subsystem is the core engine of the Volnux orchestration framework responsible for securely receiving, validating, resolving, executing, and returning results for tasks submitted by remote clients (Executors). It is designed to operate in distributed, multi-tenant environments with strong emphasis on **security**, **isolation**, **observability**, and **scalability**.
 
 This document details the end-to-end flow of a remote task from submission to completion, with a focus on the **Remote Manager**—the server-side component that executes tasks. It is intended for software engineers contributing to or integrating with the Volnux framework.
 
