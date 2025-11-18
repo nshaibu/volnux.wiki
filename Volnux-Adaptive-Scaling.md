@@ -2,7 +2,7 @@
 
 * Document Version: 1.0
 * Author: nshaibu
-* Purpose: This document provides a comprehensive technical overview of the framework's execution model for contributors.
+* Purpose: This document provides a comprehensive technical overview of the framework's batch pipeline resource utilisation autoscaling.
 
 
 The goal of these algorithms is to maximise throughput (running as many tasks as possible) while strictly adhering to the user-defined resource quota.
