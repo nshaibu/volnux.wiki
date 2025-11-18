@@ -1,10 +1,15 @@
 # Volnux Adaptive Scaling Engine Algorithms
 
+* Document Version: 1.0
+* Author: nshaibu
+* Purpose: This document provides a comprehensive technical overview of the framework's execution model for contributors.
+
+
 The goal of these algorithms is to maximise throughput (running as many tasks as possible) while strictly adhering to the user-defined resource quota.
 
 ### 1. Executor Pool Size Calculation (Resource-Driven)
 
-This algorithm determines the number of active workers/processes, typically focusing on **CPU core utilization**, as that's often the hardest limit.
+This algorithm determines the number of active workers/processes, typically focusing on **CPU core utilisation**, as that's often the hardest limit.
 
 #### **Algorithm: Resource-to-Worker Mapping**
 
