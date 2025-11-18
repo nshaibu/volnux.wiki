@@ -1,5 +1,10 @@
 # Volnux Batch Pipeline Distributed Backend Architecture
 
+* Document Version: 1.0
+* Author: nshaibu
+* Purpose: This document provides a comprehensive technical overview of the framework's distributed batch pipeline subsystem.
+
+
 The core of the distributed system is built around three main components: the **Orchestrator/Producer**, the **Message Broker**, and the **Worker/Consumer Pool**.
 
 ### 1. The Volnux Orchestrator (Producer)
