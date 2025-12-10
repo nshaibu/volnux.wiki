@@ -3,12 +3,12 @@ This document outlines the core features of the Volnux framework, demonstrating 
 The central rationale for Volnux is to provide Python's productivity with cloud-native scale and architectural resilience.
 
 ## I. Volnux Core Ambition
-To build a High-Performance, Highly Resilient, and Collaboration-Fostering event-driven workflow orchestrator, specifically optimized for MLOps, Computer Vision, and modern data engineering workloads.
+To build a High-Performance, Highly Resilient, and Collaboration-Fostering event-driven workflow orchestrator, specifically optimised for MLOps, Computer Vision, and modern data engineering workloads.
 
 Volnux's Architecture is built on 3 pillars to overcome the limitations of traditional orchestrators/schedulers:
-1. High Performance: Achieved through intelligent hybrid concurrency, bypassing GIL.
-2. Resilience and Scalability: Delivered by adaptive resource allocation and robust distributed execution models.
-3. Collaboration and Simplicity: Enabled by intuitive Pointy-Lang and decoupled task managements
+1. **High Performance**: Achieved through intelligent hybrid concurrency, bypassing GIL.
+2. **Resilience and Scalability**: Delivered by adaptive resource allocation and robust distributed execution models.
+3. **Collaboration and Simplicity**: Enabled by intuitive Pointy-Lang and decoupled task management
 
 ## II. Feature Breakdown and Ambition Fulfilment
 
@@ -16,7 +16,7 @@ Volnux's Architecture is built on 3 pillars to overcome the limitations of tradi
 
 | Description | Ambition Fulfilled | Practical Use Cases |
 |---|---|---|
-| Graph-Based Definition: Uses simple syntax (->, (A,B), ` | `) to define sequence, parallel execution, and conditional branching. | Collaboration & Ease of Use: Hides the complexity of distributed computing behind an intuitive, readable language. Non-technical users (e.g., Business Analysts) can define complex business rules without writing Python code. |
+| Graph-Based Definition: Uses simple and intuitive syntax to define sequence, parallel execution, and conditional branching. | Collaboration & Ease of Use: Hides the complexity of distributed computing behind an intuitive, readable language. Non-technical users (e.g., Business Analysts) can define complex business rules without writing Python code. |
 | Input Schema Injection: The Pipeline class defines required workflow inputs, which are automatically injected into tasks (Dependency Injection). | Productivity & Resilience: Provides strong data typing and validation upfront, preventing runtime errors. Cleans up task signatures, focusing engineers purely on business logic. | API/Webhook Integration: Defines a strict, self-documenting contract for external services calling the workflow via a webhook. |
 
 ### B. Feature 2: Execution Engine and Performance Backends
@@ -47,4 +47,5 @@ It addresses the fundamental flaws of existing tools:
  * Airflow's Rigidity: Volnux moves beyond scheduled-only batch processing to be truly event-driven.
  * General Python's GIL: Volnux's Hybrid Executor and Adaptive Scaling ensure high performance and resilience under heavy load.
  * Complexity: The Pointy-lang DSL and External Task Model make workflow creation accessible to the entire organization, fostering cross-functional collaboration.
+
 Volnux delivers a powerful combination of simplicity, speed, and reliability required to build the next generation of scalable, automated MLOps and Data Systems.
