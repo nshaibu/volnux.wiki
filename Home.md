@@ -1,1 +1,1 @@
-Welcome to the nexus wiki!
+Welcome to the Volnux wiki!
