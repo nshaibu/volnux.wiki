@@ -1,5 +1,6 @@
 # 1. Create project
 $ volnux startproject ml_platform
+
 Created ml_platform/
   ├── __init__.py
   ├── conf.py
@@ -7,6 +8,7 @@ Created ml_platform/
   └── workflows/
 
 # 2. Navigate to the project
+
 $ cd ml_platform
 
 # 3. Create workflow
@@ -18,7 +20,9 @@ Created workflows/training_pipeline/
   └── training_pipeline.pty  # Pointy script
 
 # 4. Edit configuration
+
 $ nano workflows/training_pipeline/workflow.py
+
 # Configure registries, triggers, connections
 
 # 5. Define workflow logic
@@ -48,6 +52,7 @@ $ volnux logs training_pipeline --follow
 
 # 10. Manage triggers
 $ volnux triggers list training_pipeline
+
 ┌──────────────────────┬──────────┬────────────────┐
 │ Name                 │ Type     │ Status         │
 ├──────────────────────┼──────────┼────────────────┤
