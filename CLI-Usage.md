@@ -124,14 +124,11 @@ volnux run training_pipeline --dry-run --show-graph
 
 # Example Workflow
 
-```pty
-"""
-Pointy Script for Training Pipeline
-
-Events can be:
-- Defined locally in events.py
-- Pulled from registries (company::, pypi::, github::, local::)
-"""
+```python
+# Pointy Script for Training Pipeline
+# Events can be:
+# - Defined locally in events.py
+# - Pulled from registries (company::, pypi::, github::, local::)
 
 # Access configuration variables
 @batch_size = $batch_size
