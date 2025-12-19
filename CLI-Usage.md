@@ -21,7 +21,7 @@ volnux startworkflow training_pipeline
 ```
 
 Created workflows/training_pipeline/
-* __init__.py
+* pipeline.py
 * workflow.py      (WorkflowConfig)
 * events.py        (Local events)
 * training_pipeline.pty  (Pointy script)
