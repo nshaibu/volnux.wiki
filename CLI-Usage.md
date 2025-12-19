@@ -66,7 +66,7 @@ ENVIRONMENT=development volnux run training_pipeline \
 ENVIRONMENT=production volnux run training_pipeline
 ```
 
-# 9. Monitor execution
+# 9. Monitor execution (future)
 ```bash 
 volnux logs training_pipeline --follow
 ```
@@ -93,8 +93,9 @@ volnux triggers list training_pipeline
 ```bash
 volnux triggers enable training_pipeline manual_retrain
 ```
-
+```
 ✅ Trigger enabled: manual_retrain
+```
 
 # 12. Interactive development
 ```bash
@@ -113,7 +114,7 @@ volnux shell
 ✅ training_pipeline ready!
 ```
 
-# 13. Dry run with graph visualisation
+# 13. Dry run with graph visualisation (future)
 ```bash
 volnux run training_pipeline --dry-run --show-graph
 ```
