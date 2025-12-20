@@ -24,7 +24,7 @@ Pointy Language allows you to define workflows using an intuitive arrow-based sy
 
 Let's start with the simplest possible workflow:
 
-```pointy
+```python
 ReceiveOrder
 ```
 
@@ -34,7 +34,7 @@ This represents a single event called `ReceiveOrder`. An **event** is a unit of 
 
 Connect events with the arrow operator `->` to execute them in sequence:
 
-```pointy
+```python
 ReceiveOrder -> ValidateInventory -> ProcessPayment -> FulfillOrder
 ```
 
@@ -50,7 +50,7 @@ If any step fails, the pipeline stops.
 
 Use the parallel operator `||` to run events at the same time:
 
-```pointy
+```python
 FetchUserData || FetchPreferences || FetchHistory
 ```
 
@@ -60,7 +60,7 @@ All three events start simultaneously and run in parallel.
 
 Pass data between events using the pipe operator `|->`:
 
-```pointy
+```python
 FetchUserData |-> ProcessUserData |-> SaveToDatabase
 ```
 
@@ -70,7 +70,7 @@ The output of `FetchUserData` becomes the input for `ProcessUserData`, and so on
 
 Handle different outcomes with descriptors (numeric codes):
 
-```pointy
+```python
 ValidatePayment (
     0 -> LogError -> NotifyCustomer,
     1 -> ProcessOrder
@@ -85,7 +85,7 @@ ValidatePayment (
 
 Add retry logic with the `*` operator:
 
-```pointy
+```python
 ConnectToDatabase * 3
 ```
 
@@ -95,7 +95,7 @@ This will retry up to 3 times if the connection fails.
 
 Build complex workflows by combining operators:
 
-```pointy
+```python
 SubmitApplication -> 
 ValidateInformation * 2 (
     0 -> RequestCorrections |-> NotifyApplicant,
@@ -110,7 +110,7 @@ ValidateInformation * 2 (
 
 Add comments to document your workflow:
 
-```pointy
+```python
 # Validate the order before processing
 ValidateOrder -> ProcessOrder  # This step charges the customer
 ```
@@ -123,7 +123,7 @@ ValidateOrder -> ProcessOrder  # This step charges the customer
 
 Attributes configure how events execute. They're specified in square brackets:
 
-```pointy
+```python
 ProcessData[retries=3, executor="ThreadPoolExecutor"]
 ```
 
@@ -133,7 +133,7 @@ ProcessData[retries=3, executor="ThreadPoolExecutor"]
 
 Choose how events run:
 
-```pointy
+```python
 # Run in a thread pool
 A[executor="ThreadPoolExecutor"]
 
@@ -146,7 +146,7 @@ C[executor="XMLRPCExecutor"]
 
 #### 2. Retry Configuration
 
-```pointy
+```python
 UnreliableService[retries=5]
 ```
 
@@ -154,7 +154,7 @@ UnreliableService[retries=5]
 
 Pass configuration to the executor:
 
-```pointy
+```python
 RemoteService[
     executor="XMLRPCExecutor",
     executor_config="{'host':'localhost', 'port':8090}"
@@ -165,7 +165,7 @@ RemoteService[
 
 Control success/failure evaluation:
 
-```pointy
+```python
 ProcessBatch[execution_evaluation_state=SUCCESS_FOR_PARTIAL_SUCCESS]
 ```
 
@@ -179,7 +179,7 @@ ProcessBatch[execution_evaluation_state=SUCCESS_FOR_PARTIAL_SUCCESS]
 
 Group events to share attributes using curly braces `{}`:
 
-```pointy
+```python
 {LoadData -> ProcessData -> SaveData}[
     retries=3,
     executor="ThreadPoolExecutor"
@@ -192,7 +192,7 @@ All three events inherit `retries=3` and use `ThreadPoolExecutor`.
 
 Events connected by `->` within `{}` share the same execution context:
 
-```pointy
+```python
 # These run in the same context
 {A -> B -> C}[executor="ThreadPoolExecutor"]
 
@@ -204,7 +204,7 @@ A -> B -> C
 
 Combine sequential and parallel execution:
 
-```pointy
+```python
 A -> B || C -> D
 ```
 
@@ -218,13 +218,13 @@ A -> B || C -> D
 
 Different chains can run in parallel:
 
-```pointy
+```python
 {A -> B}[retries=3] || {C -> D}[retries=1]
 ```
 
 ### Complex Example
 
-```pointy
+```python
 Initialize -> 
 {DataProcessing -> Validation}[retries=3] || 
 {LogSetup -> MonitoringSetup}[executor="XMLRPCExecutor"] -> 
@@ -238,25 +238,25 @@ Finalize[retries=1]
 ### Scalar Types
 
 #### Integers
-```pointy
+```python
 @count = 42
 @negative = -17
 ```
 
 #### Floats
-```pointy
+```python
 @pi = 3.14159
 @rate = 2.5
 ```
 
 #### Booleans
-```pointy
+```python
 @enabled = true
 @debug_mode = false
 ```
 
 #### Strings
-```pointy
+```python
 @service_name = "UserAuthentication"
 @environment = "production"
 ```
@@ -264,14 +264,14 @@ Finalize[retries=1]
 ### Collection Types
 
 #### Lists
-```pointy
+```python
 @numbers = [1, 2, 3, 4, 5]
 @names = ["Alice", "Bob", "Charlie"]
 @mixed = [1, "text", true, 3.14]
 ```
 
 #### Maps (Dictionaries)
-```pointy
+```python
 @config = {
     "host": "localhost",
     "port": 8080,
@@ -286,7 +286,7 @@ Finalize[retries=1]
 ```
 
 #### Nested Structures
-```pointy
+```python
 @database_config = {
     "primary": {
         "host": "db1.example.com",
@@ -304,7 +304,7 @@ Finalize[retries=1]
 
 Declare variables with `@`:
 
-```pointy
+```python
 @retries = 4
 @timeout = 30.5
 @debug = true
@@ -315,7 +315,7 @@ Declare variables with `@`:
 
 Reference variables with `$`:
 
-```pointy
+```python
 @max_retries = 3
 @delay = 1.5
 
@@ -326,7 +326,7 @@ FetchData[retries=$max_retries, delay=$delay]
 
 Copy values between variables:
 
-```pointy
+```python
 @original = 10
 @copy = $original
 @backup = $copy
@@ -334,7 +334,7 @@ Copy values between variables:
 
 ### Using Variables in Workflows
 
-```pointy
+```python
 @batch_size = 50
 @retry_count = 3
 @executor_type = "ThreadPoolExecutor"
@@ -383,7 +383,7 @@ MODE<TemplateEvent>[attributes]
 
 Execute a Template Event for each item in a collection:
 
-```pointy
+```python
 @items = [1, 2, 3, 4, 5]
 
 LoadItems |-> MAP<ProcessItem> |-> SaveResults
@@ -395,7 +395,7 @@ LoadItems |-> MAP<ProcessItem> |-> SaveResults
 - Results are collected into a list
 
 **With attributes:**
-```pointy
+```python
 MAP<ProcessItem>[
     batch_size=10,
     concurrent=true,
@@ -407,7 +407,7 @@ MAP<ProcessItem>[
 
 Keep only items that match a condition:
 
-```pointy
+```python
 @users = [
     {"name": "Alice", "age": 25},
     {"name": "Bob", "age": 17},
@@ -426,7 +426,7 @@ LoadUsers |-> FILTER<IsAdult> |-> ProcessAdults
 
 Combine all items into a single result:
 
-```pointy
+```python
 @numbers = [1, 2, 3, 4, 5]
 
 LoadNumbers |-> REDUCE<Sum>[initial_value=0] -> DisplayTotal
@@ -459,7 +459,7 @@ LoadUsers |-> FOREACH<SendNotification> |-> LogCompletion
 
 Transform items and flatten nested results:
 
-```pointy
+```python
 @categories = ["electronics", "books", "clothing"]
 
 LoadCategories |-> 
@@ -476,7 +476,7 @@ ProcessAllProducts
 
 Broadcast the same input to N instances:
 
-```pointy
+```python
 @request = {"data": "payload"}
 
 PrepareRequest |-> 
@@ -503,7 +503,7 @@ AggregateResponses
 - `executor`: Executor type
 - `timeout`: Timeout per instance
 
-```pointy
+```python
 MAP<ProcessItem>[
     batch_size=10,        # Meta-level
     concurrent=true,      # Meta-level
@@ -516,7 +516,7 @@ MAP<ProcessItem>[
 
 Combine multiple Meta Events:
 
-```pointy
+```python
 LoadData |-> 
 MAP<Parse> |-> 
 FILTER<Validate> |-> 
@@ -526,7 +526,7 @@ PublishResults
 
 ### Error Handling with Meta Events
 
-```pointy
+```python
 MAP<ProcessItem>[partial_success=true, retries=3] (
     0 -> HandleErrors,     # Some or all failed
     1 -> SaveResults      # All succeeded
@@ -551,7 +551,7 @@ MAP<Transform> -> FILTER<Validate>
 
 ### Complex Example
 
-```pointy
+```python
 @batch_size = 50
 @retry_count = 3
 
@@ -576,7 +576,7 @@ MAP<ParseRecord>[
 
 Differentiate events from different sources:
 
-```pointy
+```python
 # Load from PyPI package
 pypi::LoadData -> pypi::ProcessData
 
@@ -604,7 +604,7 @@ pypi::FetchUserData || github::FetchPreferences || local::FetchHistory
 
 ### Example 1: E-Commerce Order Processing
 
-```pointy
+```python
 # Order processing with payment validation
 @retry_count = 3
 @timeout = 30.0
@@ -626,7 +626,7 @@ ValidateOrder[timeout=$timeout] (
 
 ### Example 2: Data Processing Pipeline
 
-```pointy
+```python
 @workers = 10
 @batch = 100
 
@@ -648,7 +648,7 @@ LoadToDataWarehouse (
 
 ### Example 3: Microservice Orchestration
 
-```pointy
+```python
 @service_timeout = 5.0
 
 # User registration across services
@@ -671,7 +671,7 @@ ValidateRegistration ->
 
 ### Example 4: Batch Notification System
 
-```pointy
+```python
 @recipients = [
     {"email": "alice@example.com", "name": "Alice"},
     {"email": "bob@example.com", "name": "Bob"},
@@ -691,7 +691,7 @@ LogResults
 
 ### Example 5: Multi-Source Data Aggregation
 
-```pointy
+```python
 # Fetch from different sources and aggregate
 {
     FetchFromDatabase |-> MAP<ParseDBRecord>
@@ -711,7 +711,7 @@ ValidateCompleteness (
 
 ### Example 6: Machine Learning Pipeline
 
-```pointy
+```python
 @train_split = 0.8
 @epochs = 10
 
@@ -735,7 +735,7 @@ DeployModel
 
 ### Example 7: Approval Workflow
 
-```pointy
+```python
 @approval_timeout = 86400  # 24 hours
 
 SubmitRequest ->
@@ -761,7 +761,7 @@ NotifyStakeholders
 
 ### 1. Use Descriptive Event Names
 
-```pointy
+```python
 # ✅ Good
 ValidateCustomerCreditCard -> ChargeCustomerAccount
 
@@ -771,7 +771,7 @@ Validate -> Charge
 
 ### 2. Handle Errors Explicitly
 
-```pointy
+```python
 # ✅ Good - Explicit error handling
 ProcessPayment (
     0 -> LogPaymentError -> NotifyCustomer,
@@ -784,7 +784,7 @@ ProcessPayment -> FulfillOrder
 
 ### 3. Use Variables for Configuration
 
-```pointy
+```python
 # ✅ Good - Configurable
 @retries = 3
 @timeout = 30.0
@@ -796,7 +796,7 @@ ProcessData[retries=3, timeout=30.0]
 
 ### 4. Group Related Operations
 
-```pointy
+```python
 # ✅ Good - Grouped context
 {LoadData -> ProcessData -> SaveData}[
     executor="ThreadPoolExecutor",
@@ -811,7 +811,7 @@ SaveData[executor="ThreadPoolExecutor", retries=2]
 
 ### 5. Add Comments for Complex Logic
 
-```pointy
+```python
 # Validate user input before processing
 ValidateInput -> 
 
@@ -824,7 +824,7 @@ AggregateResults -> CommitTransaction
 
 ### 6. Use Appropriate Meta Events
 
-```pointy
+```python
 # ✅ Good - Use FOREACH for side effects
 LoadUsers |-> FOREACH<SendNotification> |-> ContinueFlow
 
@@ -834,7 +834,7 @@ LoadUsers |-> MAP<SendNotification> |-> ContinueFlow
 
 ### 7. Leverage Namespaces
 
-```pointy
+```python
 # ✅ Good - Explicit sources
 pypi::StandardProcessor -> local::CustomValidator -> github::SharedUtility
 
@@ -850,7 +850,7 @@ StandardProcessor -> CustomValidator -> SharedUtility
 
 Test individual events before building complex pipelines:
 
-```pointy
+```python
 # Test event in isolation
 ProcessData
 
@@ -866,7 +866,7 @@ LoadData -> ProcessData (
 
 ### 2. Test with Small Batches
 
-```pointy
+```python
 # During development
 MAP<ProcessItem>[batch_size=1, concurrent=false]
 
@@ -880,7 +880,7 @@ MAP<ProcessItem>[batch_size=100, concurrent=true]
 
 ### Pattern 1: Circuit Breaker
 
-```pointy
+```python
 CallExternalService[
     circuit_breaker_threshold=0.5,
     circuit_breaker_window=100
@@ -892,7 +892,7 @@ CallExternalService[
 
 ### Pattern 2: Graceful Degradation
 
-```pointy
+```python
 FetchFromPrimary (
     0 -> FetchFromBackup (
         0 -> UseStaleCache,
@@ -904,7 +904,7 @@ FetchFromPrimary (
 
 ### Pattern 3: Scatter-Gather
 
-```pointy
+```python
 SplitRequest ->
 ServiceA || ServiceB || ServiceC ->
 AggregateResponses
@@ -912,7 +912,7 @@ AggregateResponses
 
 ### Pattern 4: Saga Pattern
 
-```pointy
+```python
 Step1 (
     0 -> CompensateStep1,
     1 -> Step2 (
