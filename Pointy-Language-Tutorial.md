@@ -6,11 +6,11 @@ Pointy Language is a powerful domain-specific language (DSL) designed for creati
 
 ## Table of Contents
 
-1. [[Getting Started (v1.0.0)](https://github.com/nshaibu/volnux/wiki/Pointy-Language-Tutorial/_edit#part-1-getting-started-v100)](#part-1-getting-started-v100)
-2. [[Advanced Features (v1.1.0)](https://github.com/nshaibu/volnux/wiki/Pointy-Language-Tutorial/_edit#part-2-advanced-features-v110)](#part-2-advanced-features-v110)
-3. [[Data Types & Variables (v1.1.1)](https://github.com/nshaibu/volnux/wiki/Pointy-Language-Tutorial/_edit#part-3-data-types--variables-v111)](#part-3-data-types--variables-v111)
-4. [[Meta Events (v1.2.0)](https://github.com/nshaibu/volnux/wiki/Pointy-Language-Tutorial/_edit#part-4-meta-events-v120)](#part-4-meta-events-v120)
-5. [[Real-World Examples](https://github.com/nshaibu/volnux/wiki/Pointy-Language-Tutorial/_edit#part-5-real-world-examples)](#part-5-real-world-examples)
+1. [Getting Started (v1.0.0)](#part-1-getting-started-v100)
+2. [Advanced Features (v1.1.0)](#part-2-advanced-features-v110)
+3. [Data Types & Variables (v1.1.1)](#part-3-data-types--variables-v111)
+4. [Meta Events (v1.2.0)](#part-4-meta-events-v120)
+5. [Real-World Examples](#part-5-real-world-examples)
 
 ---
 
