@@ -124,7 +124,7 @@ ValidateOrder -> ProcessOrder  # This step charges the customer
 Attributes configure how events execute. They're specified in square brackets:
 
 ```python
-ProcessData[retries=3, executor="ThreadPoolExecutor"]
+ProcessData[retry_attempts=3, executor="ThreadPoolExecutor"]
 ```
 
 ### Standard Attributes
@@ -166,7 +166,7 @@ RemoteService[
 Control success/failure evaluation:
 
 ```python
-ProcessBatch[execution_evaluation_state=SUCCESS_FOR_PARTIAL_SUCCESS]
+ProcessBatch[execution_evaluation_state="ALL_MUST_SUCCEED"]
 ```
 
 **Options:**
