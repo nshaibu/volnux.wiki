@@ -119,6 +119,204 @@ ValidateOrder -> ProcessOrder  # This step charges the customer
 
 ## Part 2: Advanced Features (v1.1.0)
 
+### What Are Directives?
+
+Directives are special configuration commands that control how the Pointy parser interprets and executes your workflow. Think of them as "settings" for your pipeline that you declare at the very beginning of your script.
+
+Directives always:
+- Start with the `@` symbol
+- Must appear **before** any event expressions
+- Affect the entire workflow globally
+
+### Directive Syntax
+
+The basic syntax for directives is:
+
+```
+@directive_name:value
+```
+
+**Examples:**
+```python
+@mode:"DAG"
+@recursive-depth:3000
+```
+
+### The Two Core Directives
+
+#### 1. Mode Directive (`@mode`)
+
+The mode directive tells Pointy how to interpret the structure of your workflow.
+
+##### Syntax
+
+```python
+@mode:"DAG"   # or
+@mode:"CFG"
+```
+
+##### DAG Mode
+
+**DAG** stands for "Directed Acyclic Graph" - fancy way of saying "no loops allowed."
+
+```python
+@mode:"DAG"
+
+FetchData -> ProcessData -> SaveData -> SendNotification
+```
+
+**What DAG mode prevents:**
+```python
+@mode:"DAG"
+
+A -> B (
+    0 -> C,
+    1 -> A  # ERROR! This creates a cycle back to A
+)
+```
+
+##### CFG Mode (Default)
+
+**CFG** stands for "Control Flow Graph" - this mode allows loops and cycles.
+
+```python
+@mode:"CFG"
+
+InitCounter -> ProcessItem (
+    0 -> Finalize,                    # Exit condition
+    1 -> TransformItem -> IncCounter -> ProcessItem  # Loop
+)
+```
+
+##### Choosing Between DAG and CFG
+
+| Scenario | Recommended Mode | Why |
+|----------|------------------|-----|
+| Data pipeline | DAG | Linear flow, no loops/repetition needed |
+| ETL process | DAG | Sequential extract, transform, load |
+| Polling with retries | CFG | Needs to loop until success/event re-usability |
+| Batch processor with pagination | CFG | Loop through pages |
+| Approval workflow | DAG | Linear approval chain |
+| Game loop | CFG | Continuous state transitions |
+
+### 2. Recursive Depth Directive (`@recursive-depth`)
+
+This directive controls how deep your workflow can nest before the parser gives up. 
+
+**NOTE:** This directive will be deprecated as the runtime algorithm has been changed to be iterative and hence does not require any recursion
+
+#### Syntax
+```python
+@recursive-depth:number
+```
+
+**Default:** 1000 (implementation-specific)
+
+##### What Is Recursion Depth?
+
+Think of it as how many "levels deep" your workflow can go. Each time you nest conditionals or have events call other events, you go one level deeper.
+
+##### Example: Why You Might Need More Depth
+
+```python
+@mode:"DAG"
+@recursive-depth:3000
+
+Level1 -> Level2 (
+    0 -> ErrorPath1 -> ErrorPath2 -> ErrorPath3 -> ErrorPath4,
+    1 -> Level3 (
+        0 -> FallbackA -> FallbackB -> FallbackC,
+        1 -> Level4 (
+            0 -> Recovery1 -> Recovery2 -> Recovery3,
+            1 -> Level5 -> Level6 (
+                0 -> AltPath1 -> AltPath2,
+                1 -> Level7 -> Level8 -> Level9 -> Level10
+            )
+        )
+    )
+)
+```
+
+#### Production Workflow Example
+
+```pointy
+@mode:"DAG"
+@recursive-depth:2500
+
+# Production pipeline with extensive error handling
+local::FetchOrders * 3
+    -> pypi::ValidateOrders (
+        0 -> local::LogValidationError -> github::NotifyTeam,
+        1 -> pypi::EnrichOrderData || local::CalculateTaxes
+             |-> github::GenerateInvoice (
+                 0 -> local::RetryInvoiceGeneration * 2,
+                 1 -> pypi::SendToCustomer -> local::UpdateDatabase
+             )
+    )
+```
+
+### Common Mistakes and How to Fix Them
+
+#### ❌ Mistake 1: Putting Directives After Events
+
+```python
+# WRONG!
+LoadData -> ProcessData
+
+@mode:"DAG"  # ERROR: Directive must come first!
+```
+
+**✅ Fix:**
+```python
+@mode:"DAG"
+
+LoadData -> ProcessData
+```
+
+#### ❌ Mistake 2: Using DAG Mode with Loops
+
+```python
+@mode:"DAG"
+
+# This will cause an error!
+StartLoop -> ProcessItem (
+    0 -> EndLoop,
+    1 -> DoWork -> StartLoop  # ERROR: Cycle in DAG mode!
+)
+```
+
+**✅ Fix:**
+```python
+@mode:"CFG"  # Use CFG mode for repetition 
+
+StartLoop -> ProcessItem (
+    0 -> EndLoop,
+    1 -> DoWork -> StartLoop  # OK in CFG mode
+)
+```
+
+#### ❌ Mistake 3: Specifying the Same Directive Twice
+
+```python
+@mode:"DAG"
+@recursive-depth:2000
+@mode:"CFG"  # WARNING: Duplicate directive!
+```
+
+**What happens:** The last value wins (`CFG`), but you'll get a warning.
+
+**✅ Fix:** Specify each directive only once.
+
+#### ❌ Mistake 4: Invalid Mode Values
+
+```pointy
+@mode:"GRAPH"  # ERROR: Invalid mode value!
+```
+
+**✅ Fix:** Use only `"DAG"` or `"CFG"`.
+
+---
+
 ### Event Attributes
 
 Attributes configure how events execute. They're specified in square brackets:
