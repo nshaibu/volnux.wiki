@@ -170,10 +170,10 @@ ProcessBatch[execution_evaluation_state=SUCCESS_FOR_PARTIAL_SUCCESS]
 ```
 
 **Options:**
-- `SUCCESS_ON_ALL_EVENTS_SUCCESS` (default)
-- `FAILURE_FOR_PARTIAL_ERROR`
-- `SUCCESS_FOR_PARTIAL_SUCCESS`
-- `FAILURE_FOR_ALL_EVENTS_FAILURE`
+- `ALL_MUST_SUCCEED` (default)
+- `ANY_MUST_SUCCEED`
+- `MAJORITY_MUST_SUCCEED`
+- `NO_FAILURES_ALLOWED`
 
 ### Grouped Execution
 
@@ -181,12 +181,12 @@ Group events to share attributes using curly braces `{}`:
 
 ```python
 {LoadData -> ProcessData -> SaveData}[
-    retries=3,
+    retry_attempts=3,
     executor="ThreadPoolExecutor"
 ]
 ```
 
-All three events inherit `retries=3` and use `ThreadPoolExecutor`.
+All three events inherit `retry_attempts=3` and use `ThreadPoolExecutor`.
 
 ### Execution Chains
 
@@ -219,16 +219,16 @@ A -> B || C -> D
 Different chains can run in parallel:
 
 ```python
-{A -> B}[retries=3] || {C -> D}[retries=1]
+{A -> B}[retry_attempts=3] || {C -> D}[retry_attempts=1]
 ```
 
 ### Complex Example
 
 ```python
 Initialize -> 
-{DataProcessing -> Validation}[retries=3] || 
+{DataProcessing -> Validation}[retry_attempts=3] || 
 {LogSetup -> MonitoringSetup}[executor="XMLRPCExecutor"] -> 
-Finalize[retries=1]
+Finalize[retry_attempts=1]
 ```
 
 ---
@@ -319,7 +319,7 @@ Reference variables with `$`:
 @max_retries = 3
 @delay = 1.5
 
-FetchData[retries=$max_retries, delay=$delay]
+FetchData[retry_attempts=$max_retries, delay=$delay]
 ```
 
 ### Variable Assignment
@@ -345,7 +345,7 @@ Copy values between variables:
     SaveData
 }[
     batch_size=$batch_size,
-    retries=$retry_count,
+    retry_attempts=$retry_count,
     executor=$executor_type
 ]
 ```
@@ -368,14 +368,14 @@ Copy values between variables:
 
 ## Part 4: Meta Events (v1.2.0)
 
-Meta Events are powerful abstractions for dynamic, data-driven workflows. They allow you to process collections of data with familiar functional programming patterns.
+Meta Events are powerful abstractions for dynamic, data-driven workflows. They allow you to process collections of data with familiar *functional programming patterns*.
 
 ### What are Meta Events?
 
 A Meta Event wraps a Template Event and executes it multiple times based on input data. Think of it as a loop or map operation, but declarative.
 
 **Syntax:**
-```pointy
+```python
 MODE<TemplateEvent>[attributes]
 ```
 
@@ -399,7 +399,7 @@ LoadItems |-> MAP<ProcessItem> |-> SaveResults
 MAP<ProcessItem>[
     batch_size=10,
     concurrent=true,
-    retries=3
+    retry_attempts=3
 ]
 ```
 
@@ -429,7 +429,7 @@ Combine all items into a single result:
 ```python
 @numbers = [1, 2, 3, 4, 5]
 
-LoadNumbers |-> REDUCE<Sum>[initial_value=0] -> DisplayTotal
+REDUCE<Sum>[initial_value=0, collection=$numbers] -> DisplayTotal
 ```
 
 **What happens:**
@@ -443,10 +443,10 @@ LoadNumbers |-> REDUCE<Sum>[initial_value=0] -> DisplayTotal
 
 Execute for side effects without changing the data:
 
-```pointy
+```python
 @users = [{"id": 1}, {"id": 2}, {"id": 3}]
 
-LoadUsers |-> FOREACH<SendNotification> |-> LogCompletion
+LoadUsers[collection=$users] |-> FOREACH<SendNotification> |-> LogCompletion
 ```
 
 **What happens:**
@@ -462,7 +462,7 @@ Transform items and flatten nested results:
 ```python
 @categories = ["electronics", "books", "clothing"]
 
-LoadCategories |-> 
+LoadCategories[collection=$categories] |-> 
 FLATMAP<FetchProductsInCategory> |-> 
 ProcessAllProducts
 ```
@@ -497,9 +497,10 @@ AggregateResponses
 - `max_concurrency`: Max parallel tasks
 - `count`: Number of instances (FANOUT only)
 - `initial_value`: Starting value (REDUCE only)
+- `collection`: Collection of items to be passed to meta events in pointy
 
 #### Template-Level (Inherited by instances)
-- `retries`: Retry count per instance
+- `retry_attempts`: Retry count per instance
 - `executor`: Executor type
 - `timeout`: Timeout per instance
 
@@ -507,7 +508,7 @@ AggregateResponses
 MAP<ProcessItem>[
     batch_size=10,        # Meta-level
     concurrent=true,      # Meta-level
-    retries=3,           # Template-level
+    retry_attempts=3,           # Template-level
     executor="ThreadPoolExecutor"  # Template-level
 ]
 ```
@@ -527,7 +528,7 @@ PublishResults
 ### Error Handling with Meta Events
 
 ```python
-MAP<ProcessItem>[partial_success=true, retries=3] (
+MAP<ProcessItem>[partial_success=true, retry_attempts=3] (
     0 -> HandleErrors,     # Some or all failed
     1 -> SaveResults      # All succeeded
 )
@@ -541,7 +542,7 @@ MAP<ProcessItem>[partial_success=true, retries=3] (
 
 **No Nested Meta Events:**
 
-```pointy
+```python
 # ❌ INVALID - Cannot nest Meta Events
 MAP<FILTER<ProcessItem>>
 
@@ -560,7 +561,7 @@ FetchRawData |->
 MAP<ParseRecord>[
     batch_size=$batch_size,
     concurrent=true,
-    retries=$retry_count
+    retry_attempts=$retry_count
 ] (
     0 -> LogParseErrors -> NotifyDataTeam,
     1 -> FILTER<ValidateSchema>[concurrent=true] |->
@@ -614,7 +615,7 @@ ValidateOrder[timeout=$timeout] (
     0 -> LogInvalidOrder -> NotifyCustomer,
     1 -> CheckInventory (
         0 -> SendOutOfStockNotice,
-        1 -> ProcessPayment[retries=$retry_count] (
+        1 -> ProcessPayment[retry_attempts=$retry_count] (
             0 -> RefundIfNeeded -> NotifyPaymentFailed,
             1 -> ReserveInventory -> 
                  ShipOrder || GenerateInvoice || UpdateAnalytics ->
@@ -659,7 +660,7 @@ ValidateRegistration ->
     InitializePreferences[timeout=$service_timeout]
 }[
     executor="ThreadPoolExecutor",
-    retries=2
+    retry_attempts=2
 ] (
     0 -> RollbackAll -> SendErrorEmail,
     1 -> GenerateWelcomeEmail || 
@@ -788,10 +789,10 @@ ProcessPayment -> FulfillOrder
 # ✅ Good - Configurable
 @retries = 3
 @timeout = 30.0
-ProcessData[retries=$retries, timeout=$timeout]
+ProcessData[retry_attempts=$retries, timeout=$timeout]
 
 # ❌ Bad - Hardcoded
-ProcessData[retries=3, timeout=30.0]
+ProcessData[retry_attempts=3, timeout=30.0]
 ```
 
 ### 4. Group Related Operations
@@ -800,13 +801,13 @@ ProcessData[retries=3, timeout=30.0]
 # ✅ Good - Grouped context
 {LoadData -> ProcessData -> SaveData}[
     executor="ThreadPoolExecutor",
-    retries=2
+    retry_attempts=2
 ]
 
 # ❌ Bad - Repeated attributes
-LoadData[executor="ThreadPoolExecutor", retries=2] ->
-ProcessData[executor="ThreadPoolExecutor", retries=2] ->
-SaveData[executor="ThreadPoolExecutor", retries=2]
+LoadData[executor="ThreadPoolExecutor", retry_attempts=2] ->
+ProcessData[executor="ThreadPoolExecutor", retry_attempts=2] ->
+SaveData[executor="ThreadPoolExecutor", retry_attempts=2]
 ```
 
 ### 5. Add Comments for Complex Logic
