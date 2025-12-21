@@ -239,7 +239,7 @@ Level1 -> Level2 (
 
 #### Production Workflow Example
 
-```pointy
+```python
 @mode:"DAG"
 @recursive-depth:2500
 
