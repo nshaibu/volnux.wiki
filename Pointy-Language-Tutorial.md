@@ -877,7 +877,7 @@ ValidateRegistration ->
     {"email": "charlie@example.com", "name": "Charlie"}
 ]
 
-LoadRecipients |->
+LoadRecipients[recipients=$recipients] |->
 FILTER<HasValidEmail>[concurrent=true] |->
 MAP<PersonalizeMessage>[concurrent=true] |->
 FOREACH<SendEmail>[
