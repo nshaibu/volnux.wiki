@@ -364,7 +364,7 @@ RemoteService[
 Control success/failure evaluation:
 
 ```python
-ProcessBatch[execution_evaluation_state="ALL_MUST_SUCCEED"]
+ProcessBatch[result_evaluation_strategy="ALL_MUST_SUCCEED"]
 ```
 
 **Options:**
@@ -584,7 +584,7 @@ Execute a Template Event for each item in a collection:
 ```python
 @items = [1, 2, 3, 4, 5]
 
-LoadItems |-> MAP<ProcessItem> |-> SaveResults
+LoadItems[items=$items] |-> MAP<ProcessItem> |-> SaveResults
 ```
 
 **What happens:**
@@ -677,7 +677,7 @@ Broadcast the same input to N instances:
 ```python
 @request = {"data": "payload"}
 
-PrepareRequest |-> 
+PrepareRequest[request=$request] |-> 
 FANOUT<SendToReplica>[count=3, concurrent=true] -> 
 AggregateResponses
 ```
