@@ -1,16 +1,47 @@
-## Welcome to Pointy Language!
-
 Pointy Language is a powerful domain-specific language (DSL) designed for creating event-based workflows and pipeline orchestration. This tutorial will guide you from basic concepts to advanced features across all versions.
-
----
 
 ## Table of Contents
 
-1. [Getting Started (v1.0.0)](#part-1-getting-started-v100)
-2. [Advanced Features (v1.1.0)](#part-2-advanced-features-v110)
-3. [Data Types & Variables (v1.1.1)](#part-3-data-types--variables-v111)
-4. [Meta Events (v1.2.0)](#part-4-meta-events-v120)
-5. [Real-World Examples](#part-5-real-world-examples)
+1. [Quick Start](#quick-start)
+2. [Getting Started (v1.0.0)](#part-1-getting-started-v100)
+3. [Advanced Features (v1.1.0)](#part-2-advanced-features-v110)
+4. [Data Types & Variables (v1.1.1)](#part-3-data-types--variables-v111)
+5. [Meta Events (v1.2.0)](#part-4-meta-events-v120)
+6. [Namespace System](#namespace-system)
+7. [Practical Guide](#part-5-practical-guide)
+8. [Reference](#part-6-reference)
+9. [Next Steps](#part-7-next-steps)
+
+---
+
+## Quick Start (30 Seconds)
+
+Install Volnux:
+```bash
+pip install volnux
+
+volnux startproject my_proj
+
+cd my_proj
+
+volnux startworkflow my_workflow
+```
+
+Update `my_workflow.pty`:
+```pointy
+@retries = $env.MAX_RETRIES ?? 3
+
+FetchData[retry_attempts=$retries] -> 
+ProcessData -> 
+SaveResults
+```
+
+Run it:
+```bash
+volnux run my_workflow
+```
+
+Now let's learn the syntax in detail...
 
 ---
 
@@ -28,7 +59,7 @@ Let's start with the simplest possible workflow:
 ReceiveOrder
 ```
 
-This represents a single event called `ReceiveOrder`. An **event** is a unit of work - a task that needs to be executed.
+This represents a single event called `ReceiveOrder`. An event is a unit of work - a task that needs to be executed.
 
 ### Sequential Execution
 
@@ -38,7 +69,8 @@ Connect events with the arrow operator `->` to execute them in sequence:
 ReceiveOrder -> ValidateInventory -> ProcessPayment -> FulfillOrder
 ```
 
-**What happens here:**
+What happens here:
+
 1. `ReceiveOrder` executes first
 2. Only if successful, `ValidateInventory` runs
 3. Then `ProcessPayment`
@@ -91,6 +123,15 @@ ConnectToDatabase * 3
 
 This will retry up to 3 times if the connection fails.
 
+You can also combine retry with conditional branching:
+
+```python
+ConnectToDatabase * 3 (
+    0 -> UseCache -> NotifyAdmin,  # After all 3 retries failed
+    1 -> ExecuteQuery              # Succeeded within 3 tries
+)
+```
+
 ### Combining Operators
 
 Build complex workflows by combining operators:
@@ -125,101 +166,126 @@ Directives are special configuration commands that control how the Pointy parser
 
 Directives always:
 - Start with the `@` symbol
-- Must appear **before** any event expressions
+- Must appear before any event expressions
 - Affect the entire workflow globally
 
 ### Directive Syntax
 
 The basic syntax for directives is:
 
-```
+```python
 @directive_name:value
 ```
 
-**Examples:**
+Examples:
+
 ```python
-@mode:"DAG"
+@mode: "DAG"
 @recursive-depth:3000
 ```
 
 ### The Two Core Directives
 
-#### 1. Mode Directive (`@mode`)
+#### 1. Mode Directive (@mode)
 
 The mode directive tells Pointy how to interpret the structure of your workflow.
 
-##### Syntax
+**Syntax:**
 
 ```python
-@mode:"DAG"   # or
-@mode:"CFG"
+@mode: "DAG"   # or
+@mode: "CFG"
 ```
 
-##### DAG Mode
-
-**DAG** stands for "Directed Acyclic Graph" - fancy way of saying "no loops allowed."
+You can also use more intuitive aliases:
 
 ```python
-@mode:"DAG"
+@mode:"strict"      # Alias for DAG
+@mode:"flexible"    # Alias for CFG
+```
+
+**DAG Mode**
+
+DAG stands for "Directed Acyclic Graph" - fancy way of saying "no event reuse allowed."
+
+```python
+@mode: "DAG"
 
 FetchData -> ProcessData -> SaveData -> SendNotification
 ```
 
-**What DAG mode prevents:**
+What DAG mode prevents:
+
 ```python
-@mode:"DAG"
+@mode: "DAG"
 
 A -> B (
     0 -> C,
-    1 -> A  # ERROR! This creates a cycle back to A
+    1 -> A  # ERROR! Cannot reuse event A
 )
 ```
 
-##### CFG Mode (Default)
+**CFG Mode (Default)**
 
-**CFG** stands for "Control Flow Graph" - this mode allows loops and cycles.
+CFG stands for "Control Flow Graph" - this mode allows event reuse within the workflow.
 
 ```python
-@mode:"CFG"
+@mode: "CFG"
 
 InitCounter -> ProcessItem (
     0 -> Finalize,                    # Exit condition
-    1 -> TransformItem -> IncCounter -> ProcessItem  # Loop
+    1 -> TransformItem -> IncCounter -> ProcessItem  # Reuse ProcessItem
 )
 ```
 
-##### Choosing Between DAG and CFG
+**Important:** Event reuse does NOT create infinite loops. Each execution is discrete:
+
+```python
+@mode: "CFG"
+
+# Retry pattern: FetchData can be reused
+FetchData -> ValidateData (
+    0 -> LogError -> FetchData,  # Try again
+    1 -> ProcessData
+)
+
+# Executes: FetchData → ValidateData → (fail) → LogError → FetchData → (success) → ProcessData
+# This is NOT an infinite loop - it executes each event once per path
+```
+
+**Choosing Between DAG and CFG:**
 
 | Scenario | Recommended Mode | Why |
-|----------|------------------|-----|
-| Data pipeline | DAG | Linear flow, no loops/repetition needed |
+|----------|-----------------|-----|
+| Data pipeline | DAG | Linear flow, no event reuse needed |
 | ETL process | DAG | Sequential extract, transform, load |
-| Polling with retries | CFG | Needs to loop until success/event re-usability |
+| Polling with retries | CFG | Needs to reuse events until success |
 | Batch processor with pagination | CFG | Loop through pages |
 | Approval workflow | DAG | Linear approval chain |
 | Game loop | CFG | Continuous state transitions |
 
-### 2. Recursive Depth Directive (`@recursive-depth`)
+#### 2. Recursive Depth Directive (@recursive-depth)
 
-This directive controls how deep your workflow can nest before the parser gives up. 
+This directive controls how deep your workflow can nest before the parser gives up.
 
-**NOTE:** This directive will be deprecated as the runtime algorithm has been changed to be iterative and hence does not require any recursion
+**NOTE:** This directive will be deprecated as the runtime algorithm has been changed to be iterative and hence does not require any recursion.
 
-#### Syntax
+**Syntax:**
+
 ```python
 @recursive-depth:number
 ```
 
-**Default:** 1000 (implementation-specific)
+Default: 1000 (implementation-specific)
 
-##### What Is Recursion Depth?
+**What Is Recursion Depth?**
 
 Think of it as how many "levels deep" your workflow can go. Each time you nest conditionals or have events call other events, you go one level deeper.
 
-##### Example: Why You Might Need More Depth
+**Example: Why You Might Need More Depth**
 
 ```python
-@mode:"DAG"
+@mode: "DAG"
 @recursive-depth:3000
 
 Level1 -> Level2 (
@@ -237,10 +303,10 @@ Level1 -> Level2 (
 )
 ```
 
-#### Production Workflow Example
+**Production Workflow Example:**
 
 ```python
-@mode:"DAG"
+@mode: "DAG"
 @recursive-depth:2500
 
 # Production pipeline with extensive error handling
@@ -263,31 +329,33 @@ local::FetchOrders * 3
 # WRONG!
 LoadData -> ProcessData
 
-@mode:"DAG"  # ERROR: Directive must come first!
+@mode: "DAG"  # ERROR: Directive must come first!
 ```
 
 **✅ Fix:**
+
 ```python
-@mode:"DAG"
+@mode: "DAG"
 
 LoadData -> ProcessData
 ```
 
-#### ❌ Mistake 2: Using DAG Mode with Loops
+#### ❌ Mistake 2: Using DAG Mode with Event Reuse
 
 ```python
-@mode:"DAG"
+@mode: "DAG"
 
 # This will cause an error!
 StartLoop -> ProcessItem (
     0 -> EndLoop,
-    1 -> DoWork -> StartLoop  # ERROR: Cycle in DAG mode!
+    1 -> DoWork -> StartLoop  # ERROR: Event reuse in DAG mode!
 )
 ```
 
 **✅ Fix:**
+
 ```python
-@mode:"CFG"  # Use CFG mode for repetition 
+@mode: "CFG"  # Use CFG mode for event reuse
 
 StartLoop -> ProcessItem (
     0 -> EndLoop,
@@ -298,24 +366,22 @@ StartLoop -> ProcessItem (
 #### ❌ Mistake 3: Specifying the Same Directive Twice
 
 ```python
-@mode:"DAG"
+@mode: "DAG"
 @recursive-depth:2000
 @mode:"CFG"  # WARNING: Duplicate directive!
 ```
 
-**What happens:** The last value wins (`CFG`), but you'll get a warning.
+What happens: The last value wins (CFG), but you'll get a warning.
 
 **✅ Fix:** Specify each directive only once.
 
 #### ❌ Mistake 4: Invalid Mode Values
 
-```pointy
+```python
 @mode:"GRAPH"  # ERROR: Invalid mode value!
 ```
 
-**✅ Fix:** Use only `"DAG"` or `"CFG"`.
-
----
+**✅ Fix:** Use only "DAG", "CFG", "strict", or "flexible".
 
 ### Event Attributes
 
@@ -325,9 +391,9 @@ Attributes configure how events execute. They're specified in square brackets:
 ProcessData[retry_attempts=3, executor="ThreadPoolExecutor"]
 ```
 
-### Standard Attributes
+#### Standard Attributes
 
-#### 1. Executor Selection
+**1. Executor Selection**
 
 Choose how events run:
 
@@ -342,13 +408,13 @@ B[executor="ProcessExecutor"]
 C[executor="XMLRPCExecutor"]
 ```
 
-#### 2. Retry Configuration
+**2. Retry Configuration**
 
 ```python
-UnreliableService[retries=5]
+UnreliableService[retry_attempts=5]
 ```
 
-#### 3. Executor Configuration
+**3. Executor Configuration**
 
 Pass configuration to the executor:
 
@@ -359,7 +425,7 @@ RemoteService[
 ]
 ```
 
-#### 4. Execution Evaluation State
+**4. Execution Evaluation State**
 
 Control success/failure evaluation:
 
@@ -367,7 +433,7 @@ Control success/failure evaluation:
 ProcessBatch[result_evaluation_strategy="ALL_MUST_SUCCEED"]
 ```
 
-**Options:**
+Options:
 - `ALL_MUST_SUCCEED` (default)
 - `ANY_MUST_SUCCEED`
 - `MAJORITY_MUST_SUCCEED`
@@ -385,6 +451,20 @@ Group events to share attributes using curly braces `{}`:
 ```
 
 All three events inherit `retry_attempts=3` and use `ThreadPoolExecutor`.
+
+**What Does Grouping Do?**
+
+Grouping creates a **sub-engine** with shared execution context:
+
+```python
+# These share a ThreadPool instance (sub-engine)
+{A -> B -> C}[executor="ThreadPoolExecutor"]
+
+# These each get their own executor instance
+A[executor="ThreadPoolExecutor"] -> 
+B[executor="ThreadPoolExecutor"] -> 
+C[executor="ThreadPoolExecutor"]
+```
 
 ### Execution Chains
 
@@ -406,7 +486,8 @@ Combine sequential and parallel execution:
 A -> B || C -> D
 ```
 
-**Execution flow:**
+Execution flow:
+
 1. `A` executes
 2. `B` and `C` execute in parallel
 3. `D` waits for both `B` and `C` to complete
@@ -436,24 +517,28 @@ Finalize[retry_attempts=1]
 ### Scalar Types
 
 #### Integers
+
 ```python
 @count = 42
 @negative = -17
 ```
 
 #### Floats
+
 ```python
 @pi = 3.14159
 @rate = 2.5
 ```
 
 #### Booleans
+
 ```python
 @enabled = true
 @debug_mode = false
 ```
 
 #### Strings
+
 ```python
 @service_name = "UserAuthentication"
 @environment = "production"
@@ -462,6 +547,7 @@ Finalize[retry_attempts=1]
 ### Collection Types
 
 #### Lists
+
 ```python
 @numbers = [1, 2, 3, 4, 5]
 @names = ["Alice", "Bob", "Charlie"]
@@ -469,6 +555,7 @@ Finalize[retry_attempts=1]
 ```
 
 #### Maps (Dictionaries)
+
 ```python
 @config = {
     "host": "localhost",
@@ -484,6 +571,7 @@ Finalize[retry_attempts=1]
 ```
 
 #### Nested Structures
+
 ```python
 @database_config = {
     "primary": {
@@ -530,6 +618,282 @@ Copy values between variables:
 @backup = $copy
 ```
 
+**Evaluation Order:**
+
+Variables are evaluated in **declaration order**. Later variables can reference earlier ones, but circular references are not allowed:
+
+```python
+@a = 5
+@b = $a + 10  # Error: Cannot perform arithmetic
+@c = $b       # OK: References earlier variable
+
+# ❌ Circular reference - Not allowed
+@x = $y
+@y = $x
+```
+
+### Environment Variables
+
+Access environment variables using the `$env` namespace:
+
+```python
+@api_key = $env.API_KEY
+@max_retries = $env.MAX_RETRIES
+@debug_mode = $env.DEBUG
+@database_url = $env.DATABASE_URL
+```
+
+Environment variables are resolved at workflow execution time by the Volnux runtime.
+
+**Example:**
+
+```python
+@timeout = $env.SERVICE_TIMEOUT
+@retries = $env.MAX_RETRIES
+
+CallExternalService[
+    timeout=$timeout,
+    retry_attempts=$retries
+]
+```
+
+### Null Coalescing Operator
+
+Provide defaults for potentially undefined variables using `??`:
+
+```python
+# If TIMEOUT is undefined, use 30
+@timeout = $env.TIMEOUT ?? 30
+
+# Chain multiple fallbacks
+@host = $env.PRIMARY_HOST ?? $env.SECONDARY_HOST ?? "localhost"
+
+# With other variables
+@retries = $env.MAX_RETRIES ?? $default_retries ?? 3
+```
+
+**Practical Example:**
+
+```python
+@api_timeout = $env.API_TIMEOUT ?? 30.0
+@max_retries = $env.MAX_RETRIES ?? 3
+@enable_cache = $env.ENABLE_CACHE ?? true
+@log_level = $env.LOG_LEVEL ?? "INFO"
+
+CallExternalAPI[
+    timeout=$api_timeout,
+    retry_attempts=$max_retries,
+    use_cache=$enable_cache,
+    log_level=$log_level
+]
+```
+
+### Ternary Expressions
+
+Conditional assignment based on comparisons:
+
+```python
+# Basic ternary
+@retries = $env.ENABLE_RETRIES == "true" ? 5 : 0
+
+# With null check
+@timeout = $env.TIMEOUT == NULL ? 30 : $env.TIMEOUT
+
+# Comparing numbers
+@batch_size = $env.LOAD_LEVEL == "high" ? 100 : 10
+```
+
+**More Examples:**
+
+```python
+@environment = $env.DEPLOY_ENV ?? "development"
+@workers = $environment == "production" ? 16 : 4
+@cache_enabled = $environment == "production" ? true : false
+
+ProcessData[
+    worker_count=$workers,
+    enable_cache=$cache_enabled
+]
+```
+
+### Comparison Operators
+
+Available operators for ternary expressions:
+
+- `==` - Equal to
+- `!=` - Not equal to
+- `>` - Greater than
+- `<` - Less than
+- `>=` - Greater than or equal
+- `<=` - Less than or equal
+
+**Examples:**
+
+```python
+@cpu_count = $env.CPU_COUNT ?? 4
+@workers = $cpu_count > 8 ? 16 : 4
+@use_cache = $env.CACHE_SIZE >= 1000 ? true : false
+@priority = $env.QUEUE_SIZE < 100 ? "low" : "high"
+```
+
+### Expression Limitations
+
+Pointy is designed for workflow orchestration, not computation. Complex logic belongs in events.
+
+**What You CANNOT Do:**
+
+```pointy
+# ❌ Cannot do arithmetic on variables
+@total = $count + 10  # Not supported
+@result = $a * $b     # Not supported
+
+# ❌ Cannot call functions
+@uppercase = uppercase($name)  # Not supported
+@length = len($list)           # Not supported
+
+# ❌ Cannot do complex boolean logic
+@result = $a > 5 && $b < 10   # Not supported
+@flag = !$enabled             # Not supported
+
+# ❌ Cannot concatenate strings
+@full_name = $first + " " + $last  # Not supported
+```
+
+**What You CAN Do:**
+
+```pointy
+# ✅ Simple comparisons
+@is_production = $env.ENV == "production" ? true : false
+
+# ✅ Null coalescing with multiple fallbacks
+@value = $env.VAR1 ?? $env.VAR2 ?? $default ?? 0
+
+# ✅ Nested ternary (use sparingly)
+@level = $env.ENV == "prod" ? "high" : ($env.ENV == "staging" ? "medium" : "low")
+```
+
+**Rationale:** Pointy focuses on workflow orchestration. For complex data transformations or calculations, implement them in your event code.
+
+### Variable Scope
+
+Variables have two scopes: **global** and **local**.
+
+#### Global Variables
+
+Variables declared outside event attributes are **global** and accessible everywhere:
+
+```python
+# Global variables
+@global_retries = 3
+@global_timeout = 30
+@global_executor = "ThreadPoolExecutor"
+
+# Accessible in all events
+FetchData[retry_attempts=$global_retries, timeout=$global_timeout]
+ProcessData[retry_attempts=$global_retries, executor=$global_executor]
+SaveData[timeout=$global_timeout]
+```
+
+#### Local Attributes
+
+Attributes defined within `[]` are **local** to that event and cannot be referenced elsewhere:
+
+```python
+@global_retries = 3
+
+FetchData[
+    retry_attempts=$global_retries,
+    buffer_size=1024  # Local to FetchData
+]
+
+ProcessData[
+    retry_attempts=$global_retries,
+    buffer_size=2048,  # Different local value, no conflict
+    chunk_size=512     # Local to ProcessData
+]
+
+# ❌ Cannot reference local attributes
+SaveData[size=$buffer_size]  # Error: buffer_size is not a global variable
+```
+
+#### Variable Mutability
+
+All variables in Pointy are **read-only** (immutable):
+
+```python
+@counter = 0
+
+# ❌ Events cannot modify variables
+IncrementCounter  # Cannot change @counter from within event
+
+# ❌ Cannot reassign variables
+@counter = $counter + 1  # Not supported
+```
+
+**Rationale:** Immutability prevents race conditions and makes workflows predictable and easier to debug.
+
+### Practical Examples
+
+**Configuration with Fallbacks:**
+
+```python
+@api_timeout = $env.API_TIMEOUT ?? 30.0
+@max_retries = $env.MAX_RETRIES ?? 3
+@enable_cache = $env.ENABLE_CACHE ?? true
+
+CallExternalAPI[
+    timeout=$api_timeout,
+    retry_attempts=$max_retries,
+    use_cache=$enable_cache
+]
+```
+
+**Environment-Specific Behaviour:**
+
+```python
+@environment = $env.DEPLOY_ENV ?? "development"
+@batch_size = $environment == "production" ? 1000 : 10
+@log_level = $environment == "production" ? "WARNING" : "DEBUG"
+@workers = $environment == "production" ? 16 : 4
+
+ProcessData[
+    batch_size=$batch_size,
+    log_level=$log_level,
+    worker_count=$workers
+]
+```
+
+**Safe Null Handling:**
+
+```python
+# ❌ Avoid this - will fail if undefined
+@timeout = $env.TIMEOUT  
+
+# ✅ Do this - safe with default
+@timeout = $env.TIMEOUT ?? 30
+
+# ✅ Or this - explicit null check
+@timeout = $env.TIMEOUT == NULL ? 30 : $env.TIMEOUT
+```
+
+**Complex Configuration:**
+
+```python
+@env_name = $env.ENVIRONMENT ?? "dev"
+@is_prod = $env_name == "production" ? true : false
+@is_staging = $env_name == "staging" ? true : false
+
+@db_pool_size = $is_prod ? 50 : ($is_staging ? 20 : 5)
+@cache_ttl = $is_prod ? 3600 : 300
+@rate_limit = $is_prod ? 1000 : 100
+
+{
+    ConnectDatabase[pool_size=$db_pool_size] ->
+    SetupCache[ttl=$cache_ttl] ->
+    ConfigureRateLimit[limit=$rate_limit]
+}[executor="ThreadPoolExecutor"]
+```
+
 ### Using Variables in Workflows
 
 ```python
@@ -566,15 +930,38 @@ Copy values between variables:
 
 ## Part 4: Meta Events (v1.2.0)
 
-Meta Events are powerful abstractions for dynamic, data-driven workflows. They allow you to process collections of data with familiar *functional programming patterns*.
+Meta Events are powerful abstractions for dynamic, data-driven workflows. They allow you to process collections of data with familiar functional programming patterns.
 
 ### What are Meta Events?
 
 A Meta Event wraps a Template Event and executes it multiple times based on input data. Think of it as a loop or map operation, but declarative.
 
 **Syntax:**
+
 ```python
 MODE<TemplateEvent>[attributes]
+```
+
+**Key Concept:** Meta Events are **mini-orchestrators** that follow a monadic design:
+
+```
+Collection → [Meta Event + Template] → Collection → [Next Meta Event]
+```
+
+Each Meta Event:
+1. Takes a collection as input
+2. Applies a Template Event to items in the collection
+3. Outputs a (potentially transformed) collection
+4. Passes it to the next stage
+
+This is why **nested Meta Events are not allowed** - it would be semantically ambiguous:
+
+```python
+# ❌ Invalid - What would this even mean?
+MAP<FILTER<ProcessItem>>  # Filter what? The item or items within?
+
+# ✅ Valid - Clear sequential composition
+MAP<Transform> |-> FILTER<Validate>
 ```
 
 ### MAP Mode
@@ -588,11 +975,13 @@ LoadItems[items=$items] |-> MAP<ProcessItem> |-> SaveResults
 ```
 
 **What happens:**
-- `ProcessItem` runs 5 times (once per item)
-- Each execution gets one item as input
-- Results are collected into a list
+1. `ProcessItem` runs 5 times (once per item)
+2. Each execution gets one item as input
+3. Results are collected into a list
+4. The output list is passed to `SaveResults`
 
 **With attributes:**
+
 ```python
 MAP<ProcessItem>[
     batch_size=10,
@@ -616,9 +1005,10 @@ LoadUsers |-> FILTER<IsAdult> |-> ProcessAdults
 ```
 
 **What happens:**
-- `IsAdult` runs for each user
-- Returns descriptor 1 (include) or 0 (exclude)
-- Output contains only users where `IsAdult` returned 1
+1. `IsAdult` runs for each user
+2. Returns descriptor `1` (include) or `0` (exclude)
+3. Output contains only users where `IsAdult` returned `1`
+4. Filtered list is passed to `ProcessAdults`
 
 ### REDUCE Mode
 
@@ -631,11 +1021,12 @@ REDUCE<Sum>[initial_value=0, collection=$numbers] -> DisplayTotal
 ```
 
 **What happens:**
-- Start with `initial_value` (0)
-- Process first item: 0 + 1 = 1
-- Process second item: 1 + 2 = 3
-- Process third item: 3 + 3 = 6
-- Continue until final result: 15
+1. Start with `initial_value` (0)
+2. Process first item: 0 + 1 = 1
+3. Process second item: 1 + 2 = 3
+4. Process third item: 3 + 3 = 6
+5. Continue until final result: 15
+6. Single result (15) is passed to `DisplayTotal`
 
 ### FOREACH Mode
 
@@ -648,10 +1039,10 @@ LoadUsers[collection=$users] |-> FOREACH<SendNotification> |-> LogCompletion
 ```
 
 **What happens:**
-- `SendNotification` runs for each user
-- Results are ignored
-- Original `users` list passes through unchanged
-- Useful for logging, notifications, updates
+1. `SendNotification` runs for each user
+2. Results are ignored
+3. Original users list passes through unchanged
+4. Useful for logging, notifications, updates
 
 ### FLATMAP Mode
 
@@ -666,9 +1057,10 @@ ProcessAllProducts
 ```
 
 **What happens:**
-- `FetchProductsInCategory` returns a list for each category
-- All lists are flattened into a single list
-- Example: `[[prod1, prod2], [prod3], [prod4, prod5]]` → `[prod1, prod2, prod3, prod4, prod5]`
+1. `FetchProductsInCategory` returns a list for each category
+2. All lists are flattened into a single list
+3. Example: `[[prod1, prod2], [prod3], [prod4, prod5]]` → `[prod1, prod2, prod3, prod4, prod5]`
+4. Flattened list is passed to `ProcessAllProducts`
 
 ### FANOUT Mode
 
@@ -683,37 +1075,88 @@ AggregateResponses
 ```
 
 **What happens:**
-- Same request sent to 3 replicas
-- All execute in parallel
-- Results collected from all instances
+1. Same request sent to 3 replica instances
+2. All execute in parallel (if `concurrent=true`)
+3. Results collected from all instances
+4. All results passed to `AggregateResponses`
+
+**Example:** Send to 3 different replicas:
+```pointy
+# Sends to:
+# - replica instance 1
+# - replica instance 2  
+# - replica instance 3
+FANOUT<SendToReplica>[count=3]
+```
+
+### Passing Collections to Meta Events
+
+There are three ways to pass collections to Meta Events:
+
+**Option 1: Pipe from previous event**
+
+```python
+LoadUsers |-> MAP<ProcessUser> |-> SaveResults
+```
+
+**Option 2: Explicit collection attribute**
+
+```python
+@users = [{"id": 1}, {"id": 2}]
+
+MAP<ProcessUser>[collection=$users]
+```
+
+**Option 3: Both (collection attribute overrides piped input)**
+
+```python
+@explicit_users = [{"id": 99}]
+
+LoadUsers |-> MAP<ProcessUser>[collection=$explicit_users]
+# Uses $explicit_users, not output from LoadUsers
+```
+
+**Precedence:** Explicit `collection` attribute takes priority over piped input.
 
 ### Meta Event Attributes
 
-#### Meta-Level (Control the Meta Event)
+Meta Events support two levels of attributes:
+
+#### Meta-Level Attributes (Control the Meta Event)
+
 - `batch_size`: Items per batch
 - `concurrent`: Enable parallel execution
 - `max_concurrency`: Max parallel tasks
 - `count`: Number of instances (FANOUT only)
 - `initial_value`: Starting value (REDUCE only)
-- `collection`: Collection of items to be passed to meta events in pointy
+- `collection`: Collection of items to process
+- `partial_success`: Allow partial failures (default: `false`)
+- `concurrent`: Execute tasks in parallel (default: True)
+- `concurrency_mode`: Mode of concurrent execution (thread, process)
+- `max_workers`: Maximum parallel executions (default: 4)
 
-#### Template-Level (Inherited by instances)
+#### Template-Level Attributes (Inherited by instances)
+
 - `retry_attempts`: Retry count per instance
 - `executor`: Executor type
-- `timeout`: Timeout per instance
+- `stop_condition`: The condition under which the workflow should stop
+- `bypass_event_checks`: Check skip condition if it is met, skip the event (default: false)
+- `result_evaluation_strategy`: The strategy to use for task result evaluation
 
-```python
+**Example:**
+
+```pointy
 MAP<ProcessItem>[
-    batch_size=10,        # Meta-level
-    concurrent=true,      # Meta-level
-    retry_attempts=3,           # Template-level
-    executor="ThreadPoolExecutor"  # Template-level
+    batch_size=10,                    # Meta-level
+    concurrent=true,                  # Meta-level
+    retry_attempts=3,                 # Template-level (inherited by each ProcessItem)
+    executor="ThreadPoolExecutor",    # Template-level (inherited by each ProcessItem)
 ]
 ```
 
 ### Chaining Meta Events
 
-Combine multiple Meta Events:
+Combine multiple Meta Events in sequence:
 
 ```python
 LoadData |-> 
@@ -723,18 +1166,44 @@ REDUCE<Aggregate> ->
 PublishResults
 ```
 
+**Flow:**
+1. `LoadData` returns a collection
+2. `MAP<Parse>` transforms each item
+3. `FILTER<Validate>` keeps only valid items
+4. `REDUCE<Aggregate>` combines into single result
+5. `PublishResults` receives the final result
+
 ### Error Handling with Meta Events
+
+Control how failures are handled:
 
 ```python
 MAP<ProcessItem>[partial_success=true, retry_attempts=3] (
-    0 -> HandleErrors,     # Some or all failed
-    1 -> SaveResults      # All succeeded
+    0 -> HandleErrors,     # Some or all items failed
+    1 -> SaveResults       # All items succeeded
 )
 ```
 
 **Options:**
-- `partial_success=false` (default): Fail if any item fails
-- `partial_success=true`: Succeed with partial results
+
+- `partial_success=false` (default): Fail if **any** item fails
+- `partial_success=true`: Succeed with partial results, even if some items fail
+
+**Example with detailed error handling:**
+
+```pointy
+@items = [1, 2, 3, 4, 5]
+
+LoadItems[items=$items] |->
+MAP<ProcessItem>[
+    concurrent=true,
+    partial_success=true,
+    retry_attempts=2
+] (
+    0 -> LogFailures -> NotifyAdmin,
+    1 -> ValidateResults -> SaveToDatabase
+)
+```
 
 ### Important Restrictions
 
@@ -745,8 +1214,15 @@ MAP<ProcessItem>[partial_success=true, retry_attempts=3] (
 MAP<FILTER<ProcessItem>>
 
 # ✅ VALID - Use sequential composition
-MAP<Transform> -> FILTER<Validate>
+MAP<Transform> |-> FILTER<Validate>
 ```
+
+**Reason:** Meta Events follow a monadic design where each Meta Event:
+- Takes a collection
+- Applies a template to items
+- Returns a collection
+
+Nesting would create ambiguity: should the inner Meta Event operate on the whole item or items within the item?
 
 ### Complex Example
 
@@ -771,9 +1247,36 @@ MAP<ParseRecord>[
 )
 ```
 
-### Namespace System
+---
 
-Differentiate events from different sources:
+## Namespace System
+
+Differentiate events from different sources using the namespace syntax:
+
+```python
+namespace::EventName
+```
+
+### Supported Namespaces
+
+**local** - Local project (default)
+```pointy
+local::ValidateInput -> local::ProcessLocally
+```
+
+**pypi** - Python Package Index
+```python
+pypi::LoadData -> pypi::ProcessData
+```
+
+**github** - GitHub repositories
+```python
+github::FetchConfig -> github::ApplyConfig
+```
+
+**Custom registries** - Your organisation's event registry
+
+### Using Namespaces
 
 ```python
 # Load from PyPI package
@@ -783,25 +1286,50 @@ pypi::LoadData -> pypi::ProcessData
 github::FetchConfig -> github::ApplyConfig
 
 # Load from local project (default)
-local::ValidateInput -> ProcessLocally
+local::ValidateInput -> ProcessLocally  # 'local::' is implicit
 
 # Mixed sources
 pypi::FetchUserData || github::FetchPreferences || local::FetchHistory
 ```
 
-**Namespace syntax:** `namespace::EventName`
+### Why Use Namespaces?
 
-**Supported sources:**
-- `local` - Local project (default)
-- `pypi` - Python Package Index
-- `github` - GitHub repositories
-- Custom registries
+**Clarity:**
+```python
+# ✅ Good - Explicit sources
+pypi::StandardProcessor -> local::CustomValidator -> github::SharedUtility
+
+# ❌ Risky - Ambiguous sources
+StandardProcessor -> CustomValidator -> SharedUtility
+```
+
+**Reusability:**
+- Pull standard events from PyPI packages
+- Share team events via GitHub
+- Override with local implementations when needed
+
+**Example:**
+
+```python
+@retries = $env.MAX_RETRIES ?? 3
+
+# Use standard validation from PyPI
+pypi::ValidateEmail[retry_attempts=$retries] ->
+
+# Use custom business logic locally
+local::ApplyBusinessRules ->
+
+# Use shared utility from GitHub
+github::SendNotification
+```
 
 ---
 
-## Part 5: Real-World Examples
+## Part 5: Practical Guide
 
-### Example 1: E-Commerce Order Processing
+### Real-World Examples
+
+#### Example 1: E-Commerce Order Processing
 
 ```python
 # Order processing with payment validation
@@ -823,7 +1351,7 @@ ValidateOrder[timeout=$timeout] (
 )
 ```
 
-### Example 2: Data Processing Pipeline
+#### Example 2: Data Processing Pipeline
 
 ```python
 @workers = 10
@@ -845,7 +1373,7 @@ LoadToDataWarehouse (
 )
 ```
 
-### Example 3: Microservice Orchestration
+#### Example 3: Microservice Orchestration
 
 ```python
 @service_timeout = 5.0
@@ -868,7 +1396,7 @@ ValidateRegistration ->
 )
 ```
 
-### Example 4: Batch Notification System
+#### Example 4: Batch Notification System
 
 ```python
 @recipients = [
@@ -888,7 +1416,7 @@ FOREACH<SendEmail>[
 LogResults
 ```
 
-### Example 5: Multi-Source Data Aggregation
+#### Example 5: Multi-Source Data Aggregation
 
 ```python
 # Fetch from different sources and aggregate
@@ -908,7 +1436,7 @@ ValidateCompleteness (
 )
 ```
 
-### Example 6: Machine Learning Pipeline
+#### Example 6: Machine Learning Pipeline
 
 ```python
 @train_split = 0.8
@@ -932,7 +1460,7 @@ SplitTrainTest[split_ratio=$train_split] ->
 DeployModel
 ```
 
-### Example 7: Approval Workflow
+#### Example 7: Approval Workflow
 
 ```python
 @approval_timeout = 86400  # 24 hours
@@ -954,11 +1482,9 @@ LogApproval ||
 NotifyStakeholders
 ```
 
----
+### Best Practices
 
-## Best Practices
-
-### 1. Use Descriptive Event Names
+#### 1. Use Descriptive Event Names
 
 ```python
 # ✅ Good
@@ -968,7 +1494,7 @@ ValidateCustomerCreditCard -> ChargeCustomerAccount
 Validate -> Charge
 ```
 
-### 2. Handle Errors Explicitly
+#### 2. Handle Errors Explicitly
 
 ```python
 # ✅ Good - Explicit error handling
@@ -981,19 +1507,19 @@ ProcessPayment (
 ProcessPayment -> FulfillOrder
 ```
 
-### 3. Use Variables for Configuration
+#### 3. Use Variables for Configuration
 
 ```python
 # ✅ Good - Configurable
-@retries = 3
-@timeout = 30.0
+@retries = $env.MAX_RETRIES ?? 3
+@timeout = $env.TIMEOUT ?? 30.0
 ProcessData[retry_attempts=$retries, timeout=$timeout]
 
 # ❌ Bad - Hardcoded
 ProcessData[retry_attempts=3, timeout=30.0]
 ```
 
-### 4. Group Related Operations
+#### 4. Group Related Operations
 
 ```python
 # ✅ Good - Grouped context
@@ -1008,7 +1534,7 @@ ProcessData[executor="ThreadPoolExecutor", retry_attempts=2] ->
 SaveData[executor="ThreadPoolExecutor", retry_attempts=2]
 ```
 
-### 5. Add Comments for Complex Logic
+#### 5. Add Comments for Complex Logic
 
 ```python
 # Validate user input before processing
@@ -1021,7 +1547,7 @@ ProcessTypeA || ProcessTypeB || ProcessTypeC ->
 AggregateResults -> CommitTransaction
 ```
 
-### 6. Use Appropriate Meta Events
+#### 6. Use Appropriate Meta Events
 
 ```python
 # ✅ Good - Use FOREACH for side effects
@@ -1031,7 +1557,7 @@ LoadUsers |-> FOREACH<SendNotification> |-> ContinueFlow
 LoadUsers |-> MAP<SendNotification> |-> ContinueFlow
 ```
 
-### 7. Leverage Namespaces
+#### 7. Leverage Namespaces
 
 ```python
 # ✅ Good - Explicit sources
@@ -1041,11 +1567,84 @@ pypi::StandardProcessor -> local::CustomValidator -> github::SharedUtility
 StandardProcessor -> CustomValidator -> SharedUtility
 ```
 
----
+#### 8. Use Null Coalescing for Safety
 
-## Debugging Tips
+```python
+# ✅ Good - Safe with defaults
+@timeout = $env.TIMEOUT ?? 30
+@retries = $env.MAX_RETRIES ?? 3
 
-### 1. Start Simple
+# ❌ Risky - May fail if undefined
+@timeout = $env.TIMEOUT
+@retries = $env.MAX_RETRIES
+```
+
+### Common Patterns
+
+#### Pattern 1: Circuit Breaker
+
+```python
+CallExternalService[
+    circuit_breaker_threshold=0.5,
+    circuit_breaker_window=100
+] (
+    0 -> UseCache -> NotifyCircuitOpen,
+    1 -> ProcessResponse
+)
+```
+
+#### Pattern 2: Graceful Degradation
+
+```python
+FetchFromPrimary (
+    0 -> FetchFromBackup (
+        0 -> UseStaleCache,
+        1 -> ContinueFlow
+    ),
+    1 -> ContinueFlow
+)
+```
+
+#### Pattern 3: Scatter-Gather
+
+```python
+SplitRequest ->
+ServiceA || ServiceB || ServiceC ->
+AggregateResponses
+```
+
+#### Pattern 4: Saga Pattern (Distributed Transaction)
+
+```python
+Step1 (
+    0 -> CompensateStep1,
+    1 -> Step2 (
+        0 -> CompensateStep2 -> CompensateStep1,
+        1 -> Step3 (
+            0 -> CompensateStep3 -> CompensateStep2 -> CompensateStep1,
+            1 -> Complete
+        )
+    )
+)
+```
+
+#### Pattern 5: Retry with Exponential Backoff
+
+```python
+@base_delay = 1.0
+
+CallUnreliableService * 3 [
+    retry_delay=$base_delay,
+    backoff_strategy="exponential"
+] (
+    0 -> NotifyFailure,
+    1 -> ProcessResponse
+)
+```
+
+### Debugging Tips
+
+#### 1. Start Simple
 
 Test individual events before building complex pipelines:
 
@@ -1063,7 +1662,7 @@ LoadData -> ProcessData (
 )
 ```
 
-### 2. Test with Small Batches
+#### 2. Test with Small Batches
 
 ```python
 # During development
@@ -1073,74 +1672,106 @@ MAP<ProcessItem>[batch_size=1, concurrent=false]
 MAP<ProcessItem>[batch_size=100, concurrent=true]
 ```
 
+#### 3. Use Descriptive Variable Names
+
+```python
+# ✅ Good
+@api_timeout_seconds = 30
+@max_retry_attempts = 3
+
+# ❌ Bad
+@t = 30
+@r = 3
+```
+
+#### 4. Add Strategic Comments
+
+```python
+# Step 1: Validate incoming data
+ValidateInput ->
+
+# Step 2: Process in parallel (CPU-bound)
+{TransformA || TransformB || TransformC}[executor="ProcessExecutor"] ->
+
+# Step 3: Aggregate and persist
+AggregateResults -> SaveToDatabase
+```
+
+### Common Pitfalls
+
+#### ❌ Pitfall 1: Trying to mutate variables in events
+
+```python
+@counter = 0
+IncrementCounter  # Cannot modify @counter from event
+```
+
+**Why:** Variables are immutable configuration, not state.
+
+#### ❌ Pitfall 2: Expecting infinite loops with CFG mode
+
+```python
+@mode: "CFG"
+A -> B -> A  # Executes A→B→A once, not infinite loop
+```
+
+**Why:** Each execution is discrete; no automatic cycling.
+
+#### ❌ Pitfall 3: Nesting Meta Events
+
+```python
+MAP<FILTER<Process>>  # Invalid
+```
+
+**Why:** Meta Events are monadic; nesting is semantically unclear.
+
+**Fix:** Chain them:
+```pointy
+MAP<Transform> |-> FILTER<Validate>
+```
+
+#### ❌ Pitfall 4: Not handling undefined environment variables
+
+```python
+@timeout = $env.TIMEOUT  # May fail if TIMEOUT is undefined
+```
+
+**Fix:** Use null coalescing:
+```python
+@timeout = $env.TIMEOUT ?? 30
+```
+
+#### ❌ Pitfall 5: Overusing concurrent execution
+
+```python
+# May overwhelm resources
+MAP<HeavyTask>[concurrent=true, max_concurrency=1000]
+```
+
+**Fix:** Set reasonable limits:
+```python
+MAP<HeavyTask>[concurrent=true, max_concurrency=10]
+```
+
 ---
 
-## Common Patterns
+## Part 6: Reference
 
-### Pattern 1: Circuit Breaker
-
-```python
-CallExternalService[
-    circuit_breaker_threshold=0.5,
-    circuit_breaker_window=100
-] (
-    0 -> UseCache -> NotifyCircuitOpen,
-    1 -> ProcessResponse
-)
-```
-
-### Pattern 2: Graceful Degradation
-
-```python
-FetchFromPrimary (
-    0 -> FetchFromBackup (
-        0 -> UseStaleCache,
-        1 -> ContinueFlow
-    ),
-    1 -> ContinueFlow
-)
-```
-
-### Pattern 3: Scatter-Gather
-
-```python
-SplitRequest ->
-ServiceA || ServiceB || ServiceC ->
-AggregateResponses
-```
-
-### Pattern 4: Saga Pattern
-
-```python
-Step1 (
-    0 -> CompensateStep1,
-    1 -> Step2 (
-        0 -> CompensateStep2 -> CompensateStep1,
-        1 -> Step3 (
-            0 -> CompensateStep3 -> CompensateStep2 -> CompensateStep1,
-            1 -> Complete
-        )
-    )
-)
-```
-
----
-
-## Quick Reference
-
-### Operators
+### Operators Quick Reference
 
 | Operator | Name | Example | Description |
 |----------|------|---------|-------------|
 | `->` | Sequential | `A -> B` | Execute B after A |
-| `\|->` | Pipe Result | `A \|-> B` | Pass A's output to B |
-| `\|\|` | Parallel | `A \|\| B` | Execute A and B simultaneously |
+| `|->` | Pipe Result | `A |-> B` | Pass A's output to B |
+| `||` | Parallel | `A || B` | Execute A and B simultaneously |
 | `*` | Retry | `A * 3` | Retry A up to 3 times |
 | `()` | Conditional | `A (0 -> B, 1 -> C)` | Branch based on descriptor |
-| `{}` | Grouping | `{A -> B}` | Group events |
+| `{}` | Grouping | `{A -> B}` | Group events (sub-engine) |
 | `[]` | Attributes | `A[retries=3]` | Configure event |
+| `??` | Null Coalescing | `$env.VAR ?? 5` | Provide default value |
+| `? :` | Ternary | `$x == 5 ? A : B` | Conditional assignment |
 
-### Meta Events
+### Meta Events Quick Reference
 
 | Mode | Input | Output | Use Case |
 |------|-------|--------|----------|
@@ -1151,24 +1782,145 @@ Step1 (
 | `FLATMAP` | Collection | Flattened | Transform and flatten |
 | `FANOUT` | Any | Collection | Broadcast to N instances |
 
-### Descriptors
+### Descriptor Codes
 
 | Code | Meaning |
 |------|---------|
-| 0 | Failure/Error |
-| 1 | Success |
-| 2-9 | Custom conditions |
+| `0` | Failure/Error |
+| `1` | Success |
+| `2-9` | Custom conditions (defined by your events) |
+
+### Comparison Operators
+
+| Operator | Meaning |
+|----------|---------|
+| `==` | Equal to |
+| `!=` | Not equal to |
+| `>` | Greater than |
+| `<` | Less than |
+| `>=` | Greater than or equal |
+| `<=` | Less than or equal |
+
+### Directive Reference
+
+| Directive | Values | Default | Description |
+|-----------|--------|---------|-------------|
+| `@mode` | `"DAG"`, `"CFG"`, `"strict"`, `"flexible"` | `"CFG"` | Control event reuse |
+| `@recursive-depth` | Number | 1000 | Max nesting depth (deprecated) |
+
+### Standard Event Attributes
+
+| Attribute | Type | Example | Description |
+|-----------|------|---------|-------------|
+| `executor` | String | `"ThreadPoolExecutor"` | Execution engine |
+| `retry_attempts` | Integer | `3` | Number of retries |
+| `result_evaluation_strategy` | String | `"ALL_MUST_SUCCEED"` | Success criteria |
+| `executor_config` | String | `"{'host':'localhost'}"` | Executor configuration |
+
+### Meta Event Attributes
+
+**Meta-Level:**
+- `batch_size` - Items per batch
+- `concurrent` - Enable parallel execution
+- `max_concurrency` - Max parallel tasks
+- `count` - Number of instances (FANOUT)
+- `initial_value` - Starting value (REDUCE)
+- `collection` - Input collection
+- `partial_success` - Allow partial failures
+
+**Template-Level:**
+- `retry_attempts` - Retry count per instance
+- `executor` - Executor type
+
+### Namespace Reference
+
+| Namespace | Example | Description |
+|-----------|---------|-------------|
+| `local::` | `local::ProcessData` | Local project (default) |
+| `pypi::` | `pypi::ValidateEmail` | Python Package Index |
+| `github::` | `github::SendNotification` | GitHub repositories |
+
+### Variable Reference Syntax
+
+| Syntax | Example | Description |
+|--------|---------|-------------|
+| `@var = value` | `@retries = 3` | Declare variable |
+| `$var` | `$retries` | Reference variable |
+| `$env.VAR` | `$env.TIMEOUT` | Access environment variable |
+| `$var ?? default` | `$env.TIMEOUT ?? 30` | Null coalescing |
+| `condition ? A : B` | `$x == 5 ? 10 : 20` | Ternary expression |
 
 ---
 
-## Next Steps
+## Part 7: Next Steps
 
-Now that you've completed this tutorial, you can:
+### Integration with Volnux Runtime
 
-1. **Practice**: Build simple pipelines and gradually increase complexity
-2. **Experiment**: Try different combinations of operators and Meta Events
-3. **Integrate**: Connect with Python event implementations
-4. **Optimise**: Use profiling and monitoring to tune performance
-5. **Scale**: Deploy production workflows with confidence
+This tutorial covers the Pointy Language syntax. To build and deploy complete workflows, you'll need to:
+
+1. **Learn the Volnux Runtime** - Refer to the [Volnux Runtime Documentation](https://github.com/nshaibu/volnux/wiki)
+   
+2. **Define Events** - Implement your event logic in Python:
+   ```python
+   from volnux import Event
+   
+   class FetchData(Event):
+       def process(self, *arg, **kwargs):
+           # Your event logic here
+           return True, result
+
+   # Or with a function
+   from volnux.decorators import event
+
+   @event(name="FetchData")
+   def fetch_data(self, *args, **kwargs):
+       # your event logic
+       return True, result
+   ```
+
+3. **Configure Runtime** - Set up `config.py` for your deployment
+
+4. **Test and Deploy** - Use Volnux CLI tools
+
+### Building Custom Events
+
+Learn to implement events that integrate with Pointy workflows:
+- Input/output type definitions
+- Error handling and descriptors
+- Integration with external systems
+- Testing individual events
+
+### Advanced Topics
+
+- **Workflow Versioning** - Handle breaking changes in deployed workflows
+- **Performance Optimization** - Tune batch sizes and concurrency
+- **Monitoring and Alerting** - Leverage OpenTelemetry integration
+- **Custom Executors** - Build specialized execution engines
+- **Event Registry** - Publish and share events via namespaces
+
+---
+
+## Conclusion
+
+Congratulations! You now have a comprehensive understanding of Pointy Language, from basic syntax to advanced Meta Events. You've learned:
+
+✅ Core operators (`->`, `|->`, `||`, `*`)  
+✅ Conditional branching with descriptors  
+✅ Variables and environment configuration  
+✅ Advanced directives (DAG/CFG modes)  
+✅ Meta Events for data-driven workflows  
+✅ Namespace system for event reuse  
+✅ Best practices and common patterns  
+
+**Next Steps:**
+1. Try the Quick Start example
+2. Build a simple workflow from the examples
+3. Read the Volnux Runtime documentation
+4. Join the community
 
 Happy orchestrating! 🎯
+
+---
+
+*Pointy Language is part of the Volnux workflow orchestration framework.*  
+*Version: 1.2.0 | Last Updated: December 2025*
