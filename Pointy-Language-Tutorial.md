@@ -29,7 +29,7 @@ volnux startworkflow my_workflow
 ```
 
 Update `my_workflow.pty`:
-```pointy
+```python
 @retries = $env.MAX_RETRIES ?? 3
 
 FetchData[retry_attempts=$retries] -> 
@@ -379,7 +379,7 @@ What happens: The last value wins (CFG), but you'll get a warning.
 #### ❌ Mistake 4: Invalid Mode Values
 
 ```python
-@mode:"GRAPH"  # ERROR: Invalid mode value!
+@mode: "GRAPH"  # ERROR: Invalid mode value!
 ```
 
 **✅ Fix:** Use only "DAG", "CFG", "strict", or "flexible".
@@ -743,7 +743,7 @@ Pointy is designed for workflow orchestration, not computation. Complex logic be
 
 **What You CANNOT Do:**
 
-```pointy
+```python
 # ❌ Cannot do arithmetic on variables
 @total = $count + 10  # Not supported
 @result = $a * $b     # Not supported
@@ -762,7 +762,7 @@ Pointy is designed for workflow orchestration, not computation. Complex logic be
 
 **What You CAN Do:**
 
-```pointy
+```python
 # ✅ Simple comparisons
 @is_production = $env.ENV == "production" ? true : false
 
