@@ -1403,9 +1403,9 @@ class ClassifyErrors(Event):
         timeout_error_qs = self.previous_results.filter(type="TimeoutError")
         auth_error_qs = self.previous_results.filter(type="AuthError")
         if not timeout_error_qs.is_empty():
-            self.goto(descriptor=0, result=timeout_error_qs.content)
+            self.goto(descriptor=0, result=list(timeout_error_qs))
         elif not auth_error_qs.is_empty():
-            self.goto(descriptor=1, result=auth_error_qs.content)
+            self.goto(descriptor=1, result=list(auth_error_qs))
         # ... etc
 ```
 
