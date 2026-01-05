@@ -120,13 +120,13 @@ class GlobalPoolManager:
                 self._initialized = False
                 logger.info("Volnux Global Pool shut down.")
 
-# Usage example for your Task Layer:
-# future = GlobalPoolManager().submit_task(cpu_bound_logic, data)
+# Usage example for the Task Layer:
+future = GlobalPoolManager().submit_task(cpu_bound_logic, data)
 ```
 
 ## 4. Architectural Implementation
 
-Task Grouping {} and Batching
+Task Grouping `{}` and Batching
 
 - **TaskGrouping**: Handled as a composite task. The main engine relinquishes delegation to a sub-engine which runs in a thread.
 
