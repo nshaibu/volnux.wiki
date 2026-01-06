@@ -142,6 +142,12 @@ Volnux treats Task Groupings as Logical Decision Nodes.
 3. **Path Selection**: This results in a single descriptor (`0` or `1`) being returned to the Parent Engine.
 4. **Data Integrity**: The Parent Engine retains a reference to the root of the sub-context tree. This allows users to programmatically traverse the doubly-linked list of nodes to inspect specific errors, even after the sub-engine has been de-allocated.
 
-## 6. Conclusion
+## 6. Decoupled Context Persistence
+A key architectural pillar of Volnux is the separation between Execution (Engines) and State (Context).
+1. **State as a Tree**: Because every grouping `{}` creates a sub-context, the final execution state is a Fractal Tree.
+2. **Bidirectional Traversal**: The use of a doubly linked list at each node allows the user to perform "Time-Travel Debugging"—moving backward from a failure node to find the specific input that caused it.
+3. **Engine as a Pure Function**: The Engine remains stateless; it consumes the ExecutionContext, performs a transition, and updates the tree. This makes the Engine highly swappable (e.g., moving from a Local Engine to a Remote Celery Engine) without losing history.
+
+## 7. Conclusion
 By ensuring that the "waiting" components (Engines) never consume "parallel" resources (Processes), Volnux achieves a fractal, recursive architecture that is immune to local fork bombs and resource starvation. 
 This architecture allows Volnux to scale from simple local scripts to complex, multi-layered batch processing pipelines with predictable memory and CPU footprints.
