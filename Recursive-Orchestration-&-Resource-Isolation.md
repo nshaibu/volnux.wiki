@@ -134,6 +134,14 @@ Task Grouping `{}` and Batching
 
 - **Restriction**: Grouping and Batching orchestrators are forbidden from using ProcessPoolExecutor. They are limited to ThreadPoolExecutor, AsyncExecutor, or RemoteExecutor (e.g. GRPCExecutor, TCPExecutor).
 
-## 5. Conclusion
+## 5. Monadic Grouping & Context Aggregation
+Volnux treats Task Groupings as Logical Decision Nodes.
+
+1. **Context Isolation**: Every sub-engine operates on a new branch of the `ExecutionContext` tree.
+2. **State Aggregation**: Upon completion of a group, the sub-engine applies the `ResultEvaluationStrategy` (e.g., `ALL_MUST_SUCCEED`) to the leaf nodes of the sub-context.
+3. **Path Selection**: This results in a single descriptor (`0` or `1`) being returned to the Parent Engine.
+4. **Data Integrity**: The Parent Engine retains a reference to the root of the sub-context tree. This allows users to programmatically traverse the doubly-linked list of nodes to inspect specific errors, even after the sub-engine has been de-allocated.
+
+## 6. Conclusion
 By ensuring that the "waiting" components (Engines) never consume "parallel" resources (Processes), Volnux achieves a fractal, recursive architecture that is immune to local fork bombs and resource starvation. 
 This architecture allows Volnux to scale from simple local scripts to complex, multi-layered batch processing pipelines with predictable memory and CPU footprints.
