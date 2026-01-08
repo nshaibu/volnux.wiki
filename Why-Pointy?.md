@@ -1,5 +1,3 @@
-# Why Pointy
-
 In the modern world, workflows are no longer simple sequences of tasks. They involve data flowing across services, conditional branching, retries, parallel processing, and ever-changing business rules. 
 
 Pointy exists to tame this complexity and put control back where it belongs: **in the hands of your team**.
