@@ -23,8 +23,8 @@ Teams are strongest when everyone can contribute and understand each other’s w
 Concurrency, retries, error handling, and state management are hard. Pointy handles these automatically. 
 
 Your workflow focuses on what needs to happen, not how it happens.
-- Parallel tasks? Just use ||
-- Retry failed steps? Add *3
+- Parallel tasks? Just use `||`
+- Retry failed steps? Add `* 3`
 - Conditional branches? Clear, readable descriptors like success and failure
 - You declare intent. Pointy ensures it executes correctly, every time.
 
@@ -54,7 +54,7 @@ Pointy bridges the gap between design and execution.
 
 Pointy doesn’t lock you into rigid patterns. Workflows can pull in tasks from local projects, external packages, or shared team registries. 
 
-Subgraphs, meta events, and broadcast patterns let you tackle everything from batch processing to microservice orchestration—all in one coherent syntax.
+Sub-graphs, meta events, and broadcast patterns let you tackle everything from batch processing to micro-service orchestration—all in one coherent syntax.
 
 ## 8. Bottom Line
 Pointy empowers teams to orchestrate complexity without drowning in it. Workflows become living documents, communication tools, and reliable execution engines all at once. It’s not just a language—it’s a new way to think about getting work done.
