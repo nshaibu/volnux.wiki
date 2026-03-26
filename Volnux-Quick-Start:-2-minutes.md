@@ -2,14 +2,14 @@
 Create your business logic in isolated classes. Volnux will automatically discover these when the pipeline starts.
 
 ```python
-from volnux import EventBase, EventResult
+from volnux import Event
 
-class FetchUser(EventBase):
+class FetchUser(Event):
     def process(self, user_id: int, **kwargs):
         # user_id is automatically injected from the Pipeline field
         return True, {"name": "Nafiu", "role": "Architect"}
 
-class ProcessProfile(EventBase):
+class ProcessProfile(Event):
     def process(self, *args, **kwargs):
         # 'previous_result' comes from the Pipe (|->) operator
         result = self.previous_result.first()
