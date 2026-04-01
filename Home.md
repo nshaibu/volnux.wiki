@@ -15,3 +15,60 @@ Build resilient automation that can handle anything from simple data processing 
 - **Hybrid Concurrency**: Leverage asyncio for non-blocking I/O and multiprocessing for true parallel execution of CPU-bound tasks.
 - **Distributed Processing**: Supports remote task execution and manages state across multiple processes with minimal overhead.
 - **Extensible Architecture**: Easily integrate custom event logic, task executors, and signals to fit any use case.
+
+
+┌─────────────────────────────────────────────────────────────────┐
+│                    ExecutionCoordinator                          │
+│  • Lifecycle management (setup, run, error handling, cleanup)   │
+│  • Timeout enforcement                                           │
+│  • Result processing                                             │
+│  • State management                                              │
+└────────────────┬────────────────────────────────────────────────┘
+                 │
+                 │ dispatch execution context
+                 │ (state + task profiles)
+                 ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                       Flow Engine                                │
+│  • setup_execution_flow() determines flow type                  │
+└────────┬────────────────────────────┬────────────────────────────┘
+         │                            │
+         │ is_multitask()?           │
+         ▼                            ▼
+┌─────────────────┐          ┌─────────────────┐
+│  ParallelFlow   │          │   SingleFlow    │
+│                 │          │                 │
+│ • Multiple      │          │ • Single event  │
+│   events        │          │   execution     │
+│ • Concurrent    │          │                 │
+│   execution     │          │                 │
+└────────┬────────┘          └────────┬────────┘
+         │                            │
+         │ both submit to             │
+         ▼                            ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                   Executor Interface                             │
+│                (concurrent.futures.Executor)                     │
+└───┬─────────────┬─────────────┬─────────────┬───────────────────┘
+    │             │             │             │
+    ▼             ▼             ▼             ▼
+┌─────────┐ ┌──────────┐ ┌──────────┐ ┌──────────────────┐
+│ Default │ │  Thread  │ │ Process  │ │ Remote Executors │
+│Executor │ │   Pool   │ │   Pool   │ │ (gRPC, RPC, etc) │
+│         │ │          │ │          │ │                  │
+│ Same    │ │ Thread-  │ │ Process- │ │ Distributed      │
+│ thread  │ │ based    │ │ based    │ │ execution        │
+└─────────┘ └──────────┘ └────┬─────┘ └──────────────────┘
+                               │
+                               │ managed by
+                               ▼
+                    ┌──────────────────────────┐
+                    │  VolnuxPoolManager       │
+                    │  (Singleton)             │
+                    │                          │
+                    │  • Lifecycle management  │
+                    │  • Context tracking      │
+                    │  • Worker cap (fork bomb │
+                    │    prevention)           │
+                    │  • Multi-backend support │
+                    └──────────────────────────┘
