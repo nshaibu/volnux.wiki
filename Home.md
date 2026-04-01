@@ -16,7 +16,7 @@ Build resilient automation that can handle anything from simple data processing 
 - **Distributed Processing**: Supports remote task execution and manages state across multiple processes with minimal overhead.
 - **Extensible Architecture**: Easily integrate custom event logic, task executors, and signals to fit any use case.
 
-
+```
 ┌─────────────────────────────────────────────────────────────────┐
 │                    ExecutionCoordinator                          │
 │  • Lifecycle management (setup, run, error handling, cleanup)   │
@@ -72,3 +72,4 @@ Build resilient automation that can handle anything from simple data processing 
                     │    prevention)           │
                     │  • Multi-backend support │
                     └──────────────────────────┘
+```
